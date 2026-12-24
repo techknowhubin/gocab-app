@@ -2,135 +2,180 @@ import { DarkTheme, DefaultTheme, type Theme } from "expo-router";
 import { colorScheme, useColorScheme } from "nativewind";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet } from "react-native";
 
-// Xplorwing's idea: a quiet Bangalore departure board, where the next trip is clear and the road out feels inviting.
-// All visual tokens live here; global.css mirrors the color channels for NativeWind.
-export const radius = { control: 14, card: 24, hero: 30, pill: 999 } as const;
+// Xplorwing design system — aligned with the web app (Plus Jakarta Sans, crisp white / deep forest green, chartreuse accent).
+// All visual tokens live here; global.css mirrors the RGB channels for NativeWind.
+export const radius = { control: 14, card: 24, hero: 28, pill: 999 } as const;
 export function innerRadius(outer: number, inset: number): number {
   return Math.max(0, outer - inset);
 }
 
-// Spacing steps in pt; the same names as the Tailwind spacing tokens.
-export const space = { inline: 4, stack: 8, item: 12, inset: 16, margin: 20, group: 32, pause: 48, hero: 96 } as const;
+// Spacing steps in pt; mirrored in tailwind.config.ts.
+export const space = { inline: 4, stack: 8, item: 12, inset: 16, margin: 20, group: 28, pause: 44, hero: 96 } as const;
 
 export const fonts = {
-  display: "Syne_800ExtraBold",
-  body: "DMSans_400Regular",
-  medium: "DMSans_500Medium",
-  semibold: "DMSans_600SemiBold",
-  bold: "DMSans_700Bold",
+  display: "PlusJakartaSans_800ExtraBold",
+  bold: "PlusJakartaSans_700Bold",
+  semibold: "PlusJakartaSans_600SemiBold",
+  medium: "PlusJakartaSans_500Medium",
+  body: "PlusJakartaSans_400Regular",
 } as const;
 
 export const typeScale = {
-  eyebrow: { size: 12, line: 16 },
+  eyebrow: { size: 11, line: 14 },
   nav: { size: 11, line: 14 },
   caption: { size: 13, line: 18 },
-  body: { size: 16, line: 23 },
-  bodyLarge: { size: 18, line: 25 },
-  section: { size: 21, line: 27 },
-  title: { size: 27, line: 34 },
-  display: { size: 34, line: 42 },
-  price: { size: 23, line: 29 },
+  body: { size: 15, line: 22 },
+  bodyLarge: { size: 17, line: 23 },
+  section: { size: 19, line: 25 },
+  title: { size: 26, line: 32 },
+  display: { size: 30, line: 36 },
+  price: { size: 21, line: 26 },
 } as const;
 
 export const metrics = {
-  logoWidth: 166,
-  logoHeight: 48,
-  headerHeight: 56,
-  dockHeight: 72,
+  logoWidth: 146,
+  logoHeight: 40,
+  headerHeight: 52,
+  dockHeight: 68,
   dockItemWidth: 60,
   dockButton: 56,
-  helpButton: 48,
-  heroCardHeight: 220,
-  smallPhotoHeight: 104,
+  helpButton: 46,
+  heroCardHeight: 248,
+  smallPhotoHeight: 118,
   listingPhotoHeight: 190,
   vehiclePhotoHeight: 78,
   packageHeroHeight: 280,
   iconSmall: 18,
   iconMedium: 22,
-  iconLarge: 26,
-  buttonHeight: 54,
+  iconLarge: 24,
+  buttonHeight: 52,
 } as const;
 
 export const durations = {
-  press: 240,
-  card: 400,
-  screen: 550,
-  sheet: 420,
+  press: 200,
+  card: 360,
+  screen: 500,
+  sheet: 380,
   symbol: 180,
-  text: 220,
+  text: 200,
   shimmer: 950,
-  entrance: 250,
+  entrance: 240,
   entranceStagger: 40,
   entranceFade: 120,
 } as const;
 
-// One device pixel: the width of every separator line (`border-hairline`, `h-hairline` in classes).
 export const hairline = StyleSheet.hairlineWidth;
 
-// Hex mirror of the RGB channels in global.css — change a token in both places.
+// Hex mirror of the RGB channels in global.css — matches D:\AntiGravity-Workspace\wings\src\index.css
 export const palette = {
   light: {
-    background: "#F7F8F5",
-    foreground: "#17251B",
+    background: "#FFFFFF",
+    foreground: "#003320",
     card: "#FFFFFF",
-    cardForeground: "#17251B",
-    primary: "#0D2318",
+    cardForeground: "#003320",
+    primary: "#005445",
     primaryForeground: "#FFFFFF",
     accent: "#E5F76D",
-    accentForeground: "#0D2318",
-    secondary: "#EDF0EA",
-    secondaryForeground: "#17251B",
-    muted: "#EEF1EC",
-    mutedForeground: "#58685E",
-    destructive: "#B4232F",
+    accentForeground: "#003320",
+    secondary: "#EFF4F1",
+    secondaryForeground: "#003320",
+    muted: "#F4F7F5",
+    mutedForeground: "#4D665B",
+    destructive: "#DC2626",
     destructiveForeground: "#FFFFFF",
-    border: "#DEE4DD",
+    border: "#D8E4DF",
     input: "#FFFFFF",
     forest: "#0D2318",
-    heroScrim: "rgba(13,35,24,0.88)",
-    sheetScrim: "rgba(7,18,12,0.44)",
+    brandGreen: "#005445",
+    heroScrim: "rgba(0,32,24,0.88)",
+    sheetScrim: "rgba(0,22,16,0.45)",
     imageText: "#FFFFFF",
-    imageSubtext: "#E7EEE8",
-    dockSurface: "rgba(255,255,255,0.96)",
-    dockBorder: "rgba(13,35,24,0.08)",
-    softAccent: "#F0F7C2",
+    imageSubtext: "#E6EFEA",
+    dockSurface: "rgba(255,255,255,0.97)",
+    dockBorder: "rgba(0,51,32,0.09)",
+    softAccent: "#F1F9C3",
+    success: "#15803D",
+    successSoft: "#E6F6EC",
+    warning: "#B45309",
+    warningSoft: "#FEF3C7",
+    error: "#DC2626",
+    errorSoft: "#FEECEC",
+    gold: "#B45309",
+    goldSoft: "#FEF3C7",
+    goldBorder: "rgba(217,119,6,0.32)",
+    whatsapp: "#1E8E4E",
   },
   dark: {
-    background: "#101A14",
-    foreground: "#F1F6F1",
-    card: "#1B2820",
-    cardForeground: "#F1F6F1",
+    background: "#041A15",
+    foreground: "#F8FAF9",
+    card: "#0A2922",
+    cardForeground: "#F8FAF9",
     primary: "#E5F76D",
-    primaryForeground: "#0D2318",
+    primaryForeground: "#003320",
     accent: "#E5F76D",
-    accentForeground: "#0D2318",
-    secondary: "#25332A",
-    secondaryForeground: "#E7EEE8",
-    muted: "#243129",
-    mutedForeground: "#B8C6BA",
-    destructive: "#FF8A83",
+    accentForeground: "#003320",
+    secondary: "#10372F",
+    secondaryForeground: "#EDF5F1",
+    muted: "#0F322A",
+    mutedForeground: "#9AC2B6",
+    destructive: "#F87171",
     destructiveForeground: "#351315",
-    border: "#344239",
-    input: "#25332A",
+    border: "#18463B",
+    input: "#0F322A",
     forest: "#0D2318",
-    heroScrim: "rgba(13,35,24,0.9)",
-    sheetScrim: "rgba(0,0,0,0.62)",
+    brandGreen: "#005445",
+    heroScrim: "rgba(4,26,21,0.92)",
+    sheetScrim: "rgba(0,0,0,0.65)",
     imageText: "#FFFFFF",
-    imageSubtext: "#E7EEE8",
-    dockSurface: "rgba(27,40,32,0.97)",
-    dockBorder: "rgba(241,246,241,0.12)",
-    softAccent: "#34411D",
+    imageSubtext: "#E6EFEA",
+    dockSurface: "rgba(10,41,34,0.97)",
+    dockBorder: "rgba(229,247,109,0.12)",
+    softAccent: "#2A3918",
+    success: "#4ADE80",
+    successSoft: "#0E3524",
+    warning: "#FCD34D",
+    warningSoft: "#36270B",
+    error: "#FCA5A5",
+    errorSoft: "#3D181A",
+    gold: "#FCD34D",
+    goldSoft: "#2E2308",
+    goldBorder: "rgba(252,211,77,0.30)",
+    whatsapp: "#2EB86A",
   },
 } as const;
 
 export const depth = {
   light: {
-    card: { shadowColor: "#0D2318", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 18, elevation: 3 },
-    floating: { shadowColor: "#0D2318", shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 22, elevation: 6 },
+    card: {
+      shadowColor: "#003320",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.06,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    floating: {
+      shadowColor: "#003320",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.12,
+      shadowRadius: 22,
+      elevation: 6,
+    },
   },
   dark: {
-    card: { shadowColor: "#FFFFFF", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0, elevation: 0 },
-    floating: { shadowColor: "#FFFFFF", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0, elevation: 0 },
+    card: {
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.35,
+      shadowRadius: 10,
+      elevation: 2,
+    },
+    floating: {
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.5,
+      shadowRadius: 18,
+      elevation: 6,
+    },
   },
 } as const;
 
@@ -141,7 +186,6 @@ export function useDepthStyles() {
   return depth[useAppColorScheme()];
 }
 
-// NativeWind's store is what `dark:` utilities read, so hook colors and utilities cannot disagree.
 export function useAppColorScheme(): ColorScheme {
   return useColorScheme().colorScheme === "dark" ? "dark" : "light";
 }
@@ -150,12 +194,6 @@ export function useThemeColors(): ThemeColors {
   return palette[useAppColorScheme()];
 }
 
-/**
- * A color with a light and a dark value, for style props on every platform (`DynamicColorIOS` throws on Android).
- *
- * iOS swaps it natively when the appearance changes. Android and web return the value for the scheme at the time
- * of the call, so call it while rendering a component that re-renders on a scheme change (one using `useThemeColors`).
- */
 export function dynamicColor(light: string, dark: string): ColorValue {
   if (Platform.OS === "ios") return DynamicColorIOS({ light, dark });
   return colorScheme.get() === "dark" ? dark : light;

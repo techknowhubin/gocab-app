@@ -2,49 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
-/* RGB channels for NativeWind; palette.ts mirrors these values as hex and owns the brand's color tokens. */
+/* RGB channels for NativeWind; lib/theme.ts mirrors these values as hex and matches the Xplorwing web app. */
 @layer base {
   :root {
-    --background: 247 248 245;
-    --foreground: 23 37 27;
+    --background: 255 255 255;
+    --foreground: 0 51 32;
     --card: 255 255 255;
-    --card-foreground: 23 37 27;
-    --primary: 13 35 24;
+    --card-foreground: 0 51 32;
+    --primary: 0 84 69;
     --primary-foreground: 255 255 255;
     --accent: 229 247 109;
-    --accent-foreground: 13 35 24;
-    --secondary: 237 240 234;
-    --secondary-foreground: 23 37 27;
-    --muted: 238 241 236;
-    --muted-foreground: 88 104 94;
-    --destructive: 180 35 47;
+    --accent-foreground: 0 51 32;
+    --secondary: 239 244 241;
+    --secondary-foreground: 0 51 32;
+    --muted: 244 247 245;
+    --muted-foreground: 77 102 91;
+    --destructive: 220 38 38;
     --destructive-foreground: 255 255 255;
-    --border: 222 228 221;
+    --border: 216 228 223;
     --input: 255 255 255;
   }
 
   .dark:root {
-    --background: 16 26 20;
-    --foreground: 241 246 241;
-    --card: 27 40 32;
-    --card-foreground: 241 246 241;
+    --background: 4 26 21;
+    --foreground: 248 250 249;
+    --card: 10 41 34;
+    --card-foreground: 248 250 249;
     --primary: 229 247 109;
-    --primary-foreground: 13 35 24;
+    --primary-foreground: 0 51 32;
     --accent: 229 247 109;
-    --accent-foreground: 13 35 24;
-    --secondary: 37 51 42;
-    --secondary-foreground: 231 238 232;
-    --muted: 36 49 41;
-    --muted-foreground: 184 198 186;
-    --destructive: 255 138 131;
+    --accent-foreground: 0 51 32;
+    --secondary: 16 55 47;
+    --secondary-foreground: 237 245 241;
+    --muted: 15 50 42;
+    --muted-foreground: 154 194 182;
+    --destructive: 248 113 113;
     --destructive-foreground: 53 19 21;
-    --border: 52 66 57;
-    --input: 37 51 42;
+    --border: 24 70 59;
+    --input: 15 50 42;
   }
 }
 
-/* react-native-web lets Text flex-shrink (native Yoga does not), so a one-line
-   tab label in the fixed-height tab item gets squeezed and clips its glyphs. */
 [role="tablist"] [role="tab"] > div[dir] {
   flex-shrink: 0;
 }

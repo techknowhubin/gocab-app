@@ -1,11 +1,17 @@
 // Gesture handler must load before navigation modules (Expo Router requirement).
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { useFonts } from "expo-font";
-import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from "@expo-google-fonts/dm-sans";
-import { Syne_800ExtraBold } from "@expo-google-fonts/syne";
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from "@expo-google-fonts/plus-jakarta-sans";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect } from "react";
@@ -29,6 +35,15 @@ import { photos } from "../mock/xplorwing";
 declare const document: {
   documentElement: { classList: { toggle(token: string, force?: boolean): void } };
 };
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000,
+      retry: 1,
+    },
+  },
+});
 
 const userInterfaceStyle = Constants.expoConfig?.userInterfaceStyle ?? "light";
 
@@ -63,11 +78,11 @@ export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
   const [fontsLoaded, fontError] = useFonts({
-    [fonts.display]: Syne_800ExtraBold,
-    [fonts.body]: DMSans_400Regular,
-    [fonts.medium]: DMSans_500Medium,
-    [fonts.semibold]: DMSans_600SemiBold,
-    [fonts.bold]: DMSans_700Bold,
+    [fonts.display]: PlusJakartaSans_800ExtraBold,
+    [fonts.bold]: PlusJakartaSans_700Bold,
+    [fonts.semibold]: PlusJakartaSans_600SemiBold,
+    [fonts.medium]: PlusJakartaSans_500Medium,
+    [fonts.body]: PlusJakartaSans_400Regular,
   });
 
   useLayoutEffect(() => {
@@ -86,37 +101,39 @@ export default function RootLayout() {
   if (!entranceReady || (!fontsLoaded && !fontError)) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: palette.light.forest }}>
-        <Image source={{ uri: photos.logoDark }} contentFit="contain" accessibilityLabel="Xplorwing" style={{ width: "82%", height: metrics.logoHeight * 1.6 }} />
+        <Image source={photos.logoDark} contentFit="contain" accessibilityLabel="Xplorwing" style={{ width: "82%", height: metrics.logoHeight * 1.6 }} />
       </View>
     );
   }
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <LovablePreviewErrorReporter>
-          <LovablePreviewSafeArea>
-            <LovableSimulatorGuard>
-              <ThemeProvider value={navigationThemes[scheme]}>
-                <LovablePreviewTextSelection />
-                <ReduceMotionSync />
-                <OSBridge />
-                <StatusBar style="auto" />
-                <ExpandHost>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      ...platformStackOptions,
-                    }}
-                  />
-                </ExpandHost>
-                <ToastHost />
-              </ThemeProvider>
-            </LovableSimulatorGuard>
-          </LovablePreviewSafeArea>
-        </LovablePreviewErrorReporter>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <QueryClientProvider client={queryClient}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <LovablePreviewErrorReporter>
+            <LovablePreviewSafeArea>
+              <LovableSimulatorGuard>
+                <ThemeProvider value={navigationThemes[scheme]}>
+                  <LovablePreviewTextSelection />
+                  <ReduceMotionSync />
+                  <OSBridge />
+                  <StatusBar style="auto" />
+                  <ExpandHost>
+                    <Stack
+                      screenOptions={{
+                        headerShown: false,
+                        ...platformStackOptions,
+                      }}
+                    />
+                  </ExpandHost>
+                  <ToastHost />
+                </ThemeProvider>
+              </LovableSimulatorGuard>
+            </LovablePreviewSafeArea>
+          </LovablePreviewErrorReporter>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </QueryClientProvider>
   );
 }

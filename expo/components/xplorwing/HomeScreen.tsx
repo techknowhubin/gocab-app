@@ -1,22 +1,54 @@
-import { useState } from "react";
-import { ScrollView, TextInput, View } from "react-native";
+import { useCallback, useState } from "react";
+import { RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { interpolate, Extrapolation, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { Image, type ImageSource } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 
 import { useEntrance } from "@/lib/motion";
-import { fonts, metrics, space, useAppColorScheme, useDepthStyles, useThemeColors } from "@/lib/theme";
-import { categories, getaways, photos, quickRides } from "@/mock/xplorwing";
+import {
+  durations,
+  fonts,
+  metrics,
+  radius,
+  space,
+  useAppColorScheme,
+  useDepthStyles,
+  useThemeColors,
+} from "@/lib/theme";
+import { CAB_PKG_CATEGORY_LABEL, estimateCabPkgFare } from "@/lib/cabPackageFare";
+import { useReadOnlyCabPackages, useReadOnlyPackages } from "@/lib/hooks/useCatalog";
+import { categories, getaways, photos, popularDestinations, profileData, quickRides } from "@/mock/xplorwing";
 
-import { AppIcon, AppSheet, BrandText, FilterChip, HeroPhotoCard, IconButton, Photo, SampleTag, ScalePressable, SectionHeading } from "./Primitives";
 import { MainScreenFrame } from "./BottomDock";
+import {
+  AppIcon,
+  BentoGrid,
+  BottomSheet,
+  BrandText,
+  CategoryCircle,
+  FilterChip,
+  PhotoCard,
+  ScalePressable,
+  SectionHeader,
+  Skeleton,
+} from "./Components";
+import { IconButton } from "./Primitives";
 
-type FilterName = "Service" | "Dates" | "People" | "Notifications";
+type FilterName = "Service" | "Dates" | "People" | "Notifications" | "City";
 
-const filterOptions: Record<Exclude<FilterName, "Notifications">, string[]> = {
+const filterOptions: Record<"Service" | "Dates" | "People" | "City", string[]> = {
   Service: ["Any service", "Cab", "Package", "Stay", "Rental"],
   Dates: ["This weekend", "Next weekend", "Pick dates"],
   People: ["1 person", "2 people", "3 people", "4+ people"],
+  City: ["Bengaluru", "Mysuru", "Coorg", "Chikkaballapur"],
 };
 
 export function HomeScreen() {
@@ -25,32 +57,61 @@ export function HomeScreen() {
   const depthStyles = useDepthStyles();
   const dark = useAppColorScheme() === "dark";
   const entrance = useEntrance("xplorwing-explore");
+
   const [destination, setDestination] = useState("");
+  const [city, setCity] = useState("Bengaluru");
   const [selectedCategory, setSelectedCategory] = useState("Cabs");
-  const [service, setService] = useState("Any service");
+  const [service, setService] = useState("Service");
   const [dates, setDates] = useState("Dates");
-  const [people, setPeople] = useState("2 people");
+  const [people, setPeople] = useState("People");
   const [openFilter, setOpenFilter] = useState<FilterName | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const { packages: livePackages } = useReadOnlyPackages();
+  const { cabPackages, fareComponents } = useReadOnlyCabPackages();
+  const displayPackages = livePackages.length > 0 ? livePackages : getaways;
+
   const scrollY = useSharedValue(0);
-  const scrollHandler = useAnimatedScrollHandler({ onScroll: (event) => { scrollY.value = event.contentOffset.y; } });
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
   const compactSearchStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.value, [72, 132], [0, 1], Extrapolation.CLAMP),
-    transform: [{ translateY: interpolate(scrollY.value, [72, 132], [-10, 0], Extrapolation.CLAMP) }],
+    opacity: interpolate(scrollY.value, [92, 152], [0, 1], Extrapolation.CLAMP),
+    transform: [
+      { translateY: interpolate(scrollY.value, [92, 152], [-14, 0], Extrapolation.CLAMP) },
+    ],
   }));
 
-  const submitSearch = () => router.push({ pathname: "/stays", params: destination.trim() ? { q: destination.trim() } : {} });
-  const pickedValues = openFilter === "Service"
-    ? service
-    : openFilter === "Dates"
-      ? dates
-      : openFilter === "People"
-        ? people
-        : "";
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 600);
+  }, []);
+
+  const submitSearch = () => {
+    router.push({
+      pathname: "/stays",
+      params: destination.trim() ? { q: destination.trim() } : {},
+    });
+  };
+
+  const pickedValue =
+    openFilter === "Service"
+      ? service
+      : openFilter === "Dates"
+        ? dates
+        : openFilter === "People"
+          ? people
+          : openFilter === "City"
+            ? city
+            : "";
 
   const chooseFilter = (value: string) => {
     if (openFilter === "Service") setService(value === "Any service" ? "Service" : value);
     if (openFilter === "Dates") setDates(value === "Pick dates" ? "Pick dates" : value);
     if (openFilter === "People") setPeople(value);
+    if (openFilter === "City") setCity(value);
     setOpenFilter(null);
   };
 
@@ -61,196 +122,729 @@ export function HomeScreen() {
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + space.stack, paddingHorizontal: space.margin, paddingBottom: insets.bottom + metrics.dockHeight + space.hero }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+          />
+        }
+        contentContainerStyle={{
+          paddingTop: insets.top + space.stack,
+          paddingHorizontal: space.margin,
+          paddingBottom: insets.bottom + metrics.dockHeight + space.hero,
+        }}
       >
-        <Animated.View entering={entrance(0)} className="mb-group flex-row items-center justify-between gap-inset" style={{ minHeight: metrics.headerHeight }}>
-          <Photo uri={dark ? photos.logoDark : photos.logoLight} contentFit="contain" accessibilityLabel="Xplorwing" className="h-12 w-44" />
-          <IconButton name="bell" label="Notifications" onPress={() => setOpenFilter("Notifications")} />
+        {/* Top Header — matches web app Header.tsx identity */}
+        <Animated.View
+          entering={entrance(0)}
+          style={{
+            minHeight: metrics.headerHeight,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: space.inset,
+          }}
+        >
+          <Image
+            source={dark ? photos.logoDark : photos.logoLight}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            accessibilityLabel="Xplorwing"
+            style={{ width: 126, height: 32 }}
+          />
+
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {/* Wing Credits gold pill — exact same 38px height as notification icon */}
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel={`Wing Credits ₹${profileData.wingCredits}`}
+              onPress={() => router.push("/wallet")}
+              innerStyle={{
+                height: 38,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                backgroundColor: colors.goldSoft,
+                borderWidth: 1,
+                borderColor: colors.goldBorder,
+                borderRadius: radius.pill,
+                paddingHorizontal: 11,
+              }}
+            >
+              <AppIcon name="sparkles" size={14} color={colors.gold} />
+              <BrandText
+                variant="caption"
+                style={{
+                  color: colors.gold,
+                  fontFamily: fonts.bold,
+                  fontSize: 12.5,
+                  lineHeight: 16,
+                }}
+              >
+                ₹{profileData.wingCredits}
+              </BrandText>
+            </ScalePressable>
+
+            <IconButton
+              name="bell"
+              label="Notifications"
+              badge
+              onPress={() => setOpenFilter("Notifications")}
+            />
+          </View>
         </Animated.View>
 
-        <Animated.View entering={entrance(1)} className="mb-group">
-          <View className="mb-inset flex-row items-end justify-between gap-stack">
-            <View className="flex-1 gap-stack">
-              <BrandText variant="eyebrow" tone="muted" className="uppercase tracking-widest">BENGALURU, YOURS TO EXPLORE</BrandText>
-              <BrandText variant="title">Where to next?</BrandText>
-            </View>
-            <SampleTag>Sample fares</SampleTag>
-          </View>
-          <View className="rounded-hero bg-card p-inset" style={depthStyles.card}>
-            <View className="mb-inset min-h-[56px] flex-row items-center gap-stack rounded-control bg-muted px-inset">
-              <AppIcon name="mappin" color={colors.mutedForeground} />
+        {/* City Selector + Hero Headline */}
+        <Animated.View entering={entrance(1)} style={{ marginBottom: space.group }}>
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={`Selected city ${city}`}
+            onPress={() => setOpenFilter("City")}
+            style={{ alignSelf: "flex-start", marginBottom: 8 }}
+            innerStyle={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              backgroundColor: colors.secondary,
+              borderRadius: radius.pill,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+            }}
+          >
+            <AppIcon name="mappin" size={14} color={colors.primary} />
+            <BrandText
+              variant="eyebrow"
+              style={{
+                color: colors.primary,
+                fontFamily: fonts.semibold,
+                letterSpacing: 0.2,
+              }}
+            >
+              {city}
+            </BrandText>
+            <AppIcon name="chevron.down" size={12} color={colors.mutedForeground} />
+          </ScalePressable>
+
+          <BrandText
+            variant="title"
+            style={{
+              fontFamily: fonts.display,
+              letterSpacing: -0.6,
+              marginBottom: 4,
+            }}
+          >
+            Where to next?
+          </BrandText>
+          <BrandText
+            variant="caption"
+            tone="muted"
+            style={{ marginBottom: space.inset }}
+          >
+            Cabs, curated getaways, stays & rentals — all in one place.
+          </BrandText>
+
+          {/* Search Card */}
+          <View
+            style={[
+              {
+                backgroundColor: colors.card,
+                borderRadius: radius.card,
+                padding: 12,
+                borderWidth: 1,
+                borderColor: colors.border,
+              },
+              depthStyles.card,
+            ]}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: colors.muted,
+                borderRadius: radius.pill,
+                paddingLeft: 14,
+                paddingRight: 5,
+                height: 48,
+                gap: 8,
+                marginBottom: 10,
+              }}
+            >
+              <AppIcon name="magnifyingglass" color={colors.mutedForeground} size={18} />
               <TextInput
-                accessibilityLabel="Where to next?"
-                placeholder="Choose a place or service"
+                accessibilityLabel="Where do you want to go?"
+                placeholder="Where do you want to go?"
                 placeholderTextColor={colors.mutedForeground}
                 value={destination}
                 onChangeText={setDestination}
                 onSubmitEditing={submitSearch}
                 returnKeyType="search"
-                className="min-h-[52px] flex-1 text-foreground"
-                style={{ color: colors.foreground, fontFamily: fonts.body, fontSize: 16 }}
+                style={{
+                  flex: 1,
+                  color: colors.foreground,
+                  fontFamily: fonts.medium,
+                  fontSize: 14,
+                  paddingVertical: 8,
+                }}
               />
               <ScalePressable
                 accessibilityRole="button"
-                accessibilityLabel="Search stays and rentals"
+                accessibilityLabel="Search"
                 onPress={submitSearch}
-                className="min-h-[48px] min-w-[48px] items-center justify-center rounded-full bg-accent active:bg-accent"
-                innerClassName="min-h-[48px] min-w-[48px] items-center justify-center rounded-full"
-                innerStyle={{ backgroundColor: colors.accent }}
+                innerStyle={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: radius.pill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.accent,
+                }}
               >
-                <AppIcon name="magnifyingglass" color={colors.accentForeground} size={metrics.iconMedium} />
+                <AppIcon name="arrow.right" color={colors.accentForeground} size={17} />
               </ScalePressable>
             </View>
-            <View className="flex-row flex-wrap gap-stack">
-              <FilterChip label="Service" value={service} onPress={() => setOpenFilter("Service")} selected={service !== "Any service"} />
-              <FilterChip label="Dates" value={dates} onPress={() => setOpenFilter("Dates")} selected={dates !== "Dates"} />
-              <FilterChip label="People" value={people} onPress={() => setOpenFilter("People")} selected={people !== "2 people"} />
-            </View>
-          </View>
-        </Animated.View>
 
-        <Animated.View entering={entrance(2)} className="mb-pause">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.inset, paddingRight: space.margin }}>
-            {categories.map((category) => {
-              const selected = selectedCategory === category.label;
-              return (
-                <ScalePressable
-                  key={category.label}
-                  accessibilityRole="button"
-                  accessibilityLabel={category.label}
-                  onPress={() => {
-                    setSelectedCategory(category.label);
-                    router.push(category.target === "cab" ? "/cab" : category.target === "stays" ? "/stays" : "/package");
-                  }}
-                  className="min-h-[88px] min-w-[60px] items-center justify-center gap-stack active:opacity-80"
-                  innerClassName="items-center gap-stack"
-                >
-                  <View className="h-14 w-14 items-center justify-center rounded-full bg-card" style={{ borderWidth: selected ? 2 : 1, borderColor: selected ? colors.primary : colors.border, ...depthStyles.card }}>
-                    <AppIcon name={category.icon} color={selected ? colors.primary : colors.mutedForeground} size={metrics.iconLarge} />
-                  </View>
-                  <BrandText variant="caption" tone={selected ? "primary" : "muted"}>{category.label}</BrandText>
-                </ScalePressable>
-              );
-            })}
-          </ScrollView>
-        </Animated.View>
-
-        <Animated.View entering={entrance(3)} className="mb-pause">
-          <View className="mb-inset flex-row items-center justify-between">
-            <BrandText variant="section" className="flex-1">A Bengaluru morning is calling</BrandText>
-            <ScalePressable accessibilityRole="button" onPress={() => router.push("/stays")} className="min-h-[44px] min-w-[44px] items-center justify-end active:opacity-70" innerClassName="min-h-[44px] flex-row items-center gap-inline">
-              <BrandText variant="caption" tone="primary" style={{ fontFamily: fonts.semibold }}>See all</BrandText>
-              <AppIcon name="chevron.right" size={metrics.iconSmall} color={colors.primary} />
-            </ScalePressable>
-          </View>
-          <View className="flex-row gap-item">
-            <View className="flex-1">
-              <HeroPhotoCard
-                uri={getaways[0].photo}
-                eyebrow="WEEKEND ESCAPE"
-                title="Weekend escapes"
-                subtitle="Nandi Hills · 60 km"
-                price="From ₹2,499 · sample"
-                onPress={() => router.push("/package")}
-                height={metrics.heroCardHeight}
-              />
-            </View>
-            <View className="gap-item" style={{ width: "39%" }}>
-              <ScalePressable accessibilityRole="button" onPress={() => router.push("/package")} className="min-h-[104px] overflow-hidden rounded-card active:bg-accent" innerClassName="min-h-[104px] flex-1 justify-between rounded-card p-inset" innerStyle={{ backgroundColor: colors.accent }}>
-                <BrandText variant="eyebrow" tone="primary" className="uppercase tracking-widest">MAKE IT YOURS</BrandText>
-                <View className="flex-row items-end justify-between gap-stack">
-                  <BrandText variant="body" tone="primary" className="flex-1" style={{ fontFamily: fonts.semibold }}>Build your own trip</BrandText>
-                  <AppIcon name="arrow.up.right" color={colors.accentForeground} size={metrics.iconSmall} />
-                </View>
-              </ScalePressable>
-              <MiniPhotoCard uri={photos.dzire} title="Airport cabs" detail="From ₹999 · sample" onPress={() => router.push("/cab")} />
-            </View>
-          </View>
-        </Animated.View>
-
-        <Animated.View entering={entrance(4)} className="mb-pause">
-          <SectionHeading title="Quick rides" action="See all" onPress={() => router.push("/cab")} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.item, paddingRight: space.margin }}>
-            {quickRides.map((ride) => (
-              <ScalePressable key={ride.id} accessibilityRole="button" onPress={() => router.push("/cab")} className="min-h-[112px] rounded-card active:bg-secondary" innerClassName="min-h-[112px] justify-between rounded-card p-inset" innerStyle={{ width: 156, backgroundColor: colors.card, ...depthStyles.card }}>
-                <View className="flex-row items-center justify-between">
-                  <View className="h-10 w-10 items-center justify-center rounded-full bg-muted"><AppIcon name={ride.icon} color={colors.primary} /></View>
-                  <AppIcon name="arrow.up.right" size={metrics.iconSmall} color={colors.mutedForeground} />
-                </View>
-                <View className="gap-inline">
-                  <BrandText variant="body" style={{ fontFamily: fonts.semibold }}>{ride.label}</BrandText>
-                  <BrandText variant="caption" tone="muted">{ride.price} · sample</BrandText>
-                </View>
-              </ScalePressable>
-            ))}
-          </ScrollView>
-        </Animated.View>
-
-        <Animated.View entering={entrance(5)}>
-          <SectionHeading title="Popular packages" action="See all" onPress={() => router.push("/package")} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.item, paddingRight: space.margin }}>
-            {getaways.map((trip) => (
-              <View key={trip.id} style={{ width: 250 }}>
-                <HeroPhotoCard uri={trip.photo} eyebrow="XPLORWING GETAWAY" title={trip.title} subtitle={trip.place} price={`${trip.amount} · sample`} onPress={() => router.push("/package")} height={metrics.smallPhotoHeight * 1.65} />
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <FilterChip
+                  label="Service"
+                  value={service === "Service" ? "All" : service}
+                  onPress={() => setOpenFilter("Service")}
+                  selected={service !== "Service"}
+                />
               </View>
+              <View style={{ flex: 1 }}>
+                <FilterChip
+                  label="Dates"
+                  value={dates === "Dates" ? "Any" : dates === "This weekend" ? "Wknd" : "Next"}
+                  onPress={() => setOpenFilter("Dates")}
+                  selected={dates !== "Dates"}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <FilterChip
+                  label="People"
+                  value={people === "People" ? "2+" : people.replace(" people", "").replace(" person", "")}
+                  onPress={() => setOpenFilter("People")}
+                  selected={people !== "People"}
+                />
+              </View>
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* Circular Category Row */}
+        <Animated.View entering={entrance(2)} style={{ marginBottom: space.group }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 14, paddingRight: space.margin }}
+          >
+            {categories.map((category) => (
+              <CategoryCircle
+                key={category.label}
+                label={category.label}
+                icon={category.icon}
+                photo={category.photo}
+                selected={selectedCategory === category.label}
+                onPress={() => {
+                  setSelectedCategory(category.label);
+                  if (category.target === "cab") router.push("/cab");
+                  else if (category.target === "stays") router.push("/stays?filter=Homestay");
+                  else if (category.target === "rentals") router.push("/stays?filter=Self-drive");
+                  else router.push("/package");
+                }}
+              />
             ))}
-            <ScalePressable accessibilityRole="button" onPress={() => router.push("/stays")} className="min-h-[168px] w-40 rounded-card bg-muted active:bg-secondary" innerClassName="flex-1 items-center justify-center gap-stack rounded-card p-inset">
-              <AppIcon name="arrow.right" color={colors.primary} />
-              <BrandText variant="caption" tone="primary">More close to home</BrandText>
-            </ScalePressable>
           </ScrollView>
         </Animated.View>
+
+        {refreshing ? (
+          <View style={{ gap: 12 }}>
+            <Skeleton height={metrics.heroCardHeight} />
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Skeleton height={116} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Skeleton height={116} />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <>
+            {/* Balanced Bento Grid */}
+            <Animated.View entering={entrance(3)} style={{ marginBottom: space.group }}>
+              <SectionHeader
+                title="Curated from Bengaluru"
+                action="See all"
+                onPress={() => router.push("/stays")}
+              />
+              <BentoGrid
+                left={
+                  <PhotoCard
+                    source={getaways[0].photo}
+                    eyebrow="WEEKEND ESCAPE"
+                    title="Weekend escapes"
+                    subtitle="Mysuru & Ooty · 270 km"
+                    price="from ₹4,999"
+                    onPress={() => router.push("/package")}
+                    height={252}
+                  />
+                }
+                rightTop={
+                  <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Build your own trip"
+                    onPress={() => router.push("/package")}
+                    style={{ flex: 1 }}
+                    innerStyle={{
+                      flex: 1,
+                      justifyContent: "space-between",
+                      borderRadius: radius.card,
+                      padding: 14,
+                      backgroundColor: colors.accent,
+                    }}
+                  >
+                    <BrandText
+                      variant="eyebrow"
+                      style={{
+                        color: colors.accentForeground,
+                        textTransform: "uppercase",
+                        letterSpacing: 0.6,
+                      }}
+                    >
+                      CUSTOM
+                    </BrandText>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "flex-end",
+                        justifyContent: "space-between",
+                        gap: 6,
+                      }}
+                    >
+                      <BrandText
+                        variant="body"
+                        style={{
+                          flex: 1,
+                          color: colors.accentForeground,
+                          fontFamily: fonts.bold,
+                          fontSize: 15,
+                          lineHeight: 19,
+                        }}
+                      >
+                        Build your{"\n"}own trip
+                      </BrandText>
+                      <AppIcon name="arrow.right" color={colors.accentForeground} size={18} />
+                    </View>
+                  </ScalePressable>
+                }
+                rightBottom={
+                  <MiniPhotoCard
+                    source={photos.airportCab}
+                    eyebrow="AIRPORT"
+                    title="Airport cabs"
+                    detail="from ₹999 · sample"
+                    onPress={() => router.push("/cab?type=Airport")}
+                  />
+                }
+              />
+            </Animated.View>
+
+            {/* Quick Rides Row */}
+            <Animated.View entering={entrance(4)} style={{ marginBottom: space.group }}>
+              <SectionHeader
+                title="Quick rides"
+                action="See all"
+                onPress={() => router.push("/cab")}
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: space.margin }}
+              >
+                {quickRides.map((ride) => (
+                  <ScalePressable
+                    key={ride.id}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push({ pathname: "/cab", params: { type: ride.rideType } })
+                    }
+                    innerStyle={[
+                      {
+                        width: 158,
+                        minHeight: 120,
+                        justifyContent: "space-between",
+                        borderRadius: radius.card,
+                        padding: 14,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      },
+                      depthStyles.card,
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: radius.pill,
+                          backgroundColor: colors.secondary,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <AppIcon name={ride.icon} color={colors.primary} size={19} />
+                      </View>
+                      <AppIcon name="arrow.right" size={16} color={colors.mutedForeground} />
+                    </View>
+                    <View style={{ gap: 2 }}>
+                      <BrandText
+                        variant="body"
+                        style={{ fontFamily: fonts.bold, fontSize: 15 }}
+                        numberOfLines={1}
+                      >
+                        {ride.label}
+                      </BrandText>
+                      <BrandText variant="caption" tone="muted" numberOfLines={1}>
+                        from {ride.price}
+                      </BrandText>
+                    </View>
+                  </ScalePressable>
+                ))}
+              </ScrollView>
+            </Animated.View>
+
+            {/* Popular Packages Carousel */}
+            <Animated.View entering={entrance(5)} style={{ marginBottom: space.group }}>
+              <SectionHeader
+                title="Popular packages"
+                action="See all"
+                onPress={() => router.push("/packages")}
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: space.margin }}
+              >
+                {displayPackages.slice(0, 6).map((trip) => (
+                  <View key={trip.id} style={{ width: 264 }}>
+                    <PhotoCard
+                      source={trip.photo}
+                      eyebrow={trip.eyebrow}
+                      title={trip.title}
+                      subtitle={trip.duration}
+                      price={trip.amount}
+                      onPress={() => router.push({ pathname: "/package", params: { id: trip.id } })}
+                      height={188}
+                    />
+                  </View>
+                ))}
+              </ScrollView>
+            </Animated.View>
+
+            {/* Curated Cab Packages Carousel (live read-only Supabase) */}
+            {cabPackages.length > 0 ? (
+              <Animated.View entering={entrance(6)} style={{ marginBottom: space.group }}>
+                <SectionHeader
+                  title="Curated cab packages"
+                  action="See all"
+                  onPress={() => router.push("/cab-packages")}
+                />
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 12, paddingRight: space.margin }}
+                >
+                  {cabPackages.slice(0, 6).map((pkg) => {
+                    const fare = estimateCabPkgFare(pkg, "Sedan", fareComponents);
+                    return (
+                      <View key={pkg.id} style={{ width: 256 }}>
+                        <PhotoCard
+                          source={pkg.image_url ? { uri: pkg.image_url } : photos.heroAdiyogi}
+                          eyebrow={`${CAB_PKG_CATEGORY_LABEL[pkg.category]} · ${pkg.stops.length} stops`}
+                          title={pkg.name}
+                          subtitle={`${pkg.duration_label} · ~${pkg.estimatedKm} km`}
+                          price={`from ₹${fare.total.toLocaleString("en-IN")}`}
+                          onPress={() =>
+                            router.push({ pathname: "/cab-package", params: { id: pkg.id } })
+                          }
+                          height={188}
+                        />
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              </Animated.View>
+            ) : null}
+
+            {/* Popular Destinations Row (real web app destination photos) */}
+            <Animated.View entering={entrance(7)} style={{ marginBottom: space.group }}>
+              <SectionHeader
+                title="Popular destinations"
+                action="See all"
+                onPress={() => router.push("/destinations")}
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: space.margin }}
+              >
+                {popularDestinations.map((dest) => (
+                  <View key={dest.id} style={{ width: 150 }}>
+                    <PhotoCard
+                      source={dest.photo}
+                      eyebrow={dest.tag}
+                      title={dest.name}
+                      subtitle={`from ${dest.price}`}
+                      onPress={() => router.push({ pathname: "/stays", params: { q: dest.name } })}
+                      height={180}
+                      compact
+                    />
+                  </View>
+                ))}
+              </ScrollView>
+            </Animated.View>
+
+            {/* Subtle Offers Banner matching web app */}
+            <Animated.View entering={entrance(7)}>
+              <ScalePressable
+                accessibilityRole="button"
+                onPress={() => router.push("/offers")}
+                innerStyle={{
+                  backgroundColor: colors.forest,
+                  borderRadius: radius.card,
+                  padding: 18,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <View style={{ flex: 1, gap: 4 }}>
+                  <BrandText
+                    variant="eyebrow"
+                    style={{ color: colors.accent, textTransform: "uppercase", letterSpacing: 0.7 }}
+                  >
+                    MEMBER OFFERS
+                  </BrandText>
+                  <BrandText
+                    variant="bodyLarge"
+                    tone="inverse"
+                    style={{ fontFamily: fonts.bold }}
+                  >
+                    Save up to ₹500 on weekend escapes
+                  </BrandText>
+                  <BrandText variant="caption" tone="inverseMuted">
+                    Use sample code WEEKEND500
+                  </BrandText>
+                </View>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: radius.pill,
+                    backgroundColor: colors.accent,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <AppIcon name="arrow.right" size={18} color={colors.accentForeground} />
+                </View>
+              </ScalePressable>
+            </Animated.View>
+          </>
+        )}
       </Animated.ScrollView>
 
-      <Animated.View pointerEvents="box-none" className="absolute left-margin right-margin top-0 z-10" style={[{ paddingTop: insets.top + space.stack }, compactSearchStyle]}>
-        <ScalePressable accessibilityRole="button" accessibilityLabel="Search trips" onPress={submitSearch} className="min-h-[52px] rounded-full border border-border active:bg-secondary" innerClassName="min-h-[52px] flex-row items-center gap-stack rounded-full px-inset" innerStyle={{ backgroundColor: colors.dockSurface, ...depthStyles.floating }}>
-          <AppIcon name="magnifyingglass" color={colors.primary} size={metrics.iconMedium} />
-          <BrandText variant="caption" className="flex-1" tone="muted">{destination || "Search places, rides and stays"}</BrandText>
-          <AppIcon name="chevron.right" color={colors.mutedForeground} size={metrics.iconSmall} />
+      {/* Collapsing Slim Search Bar on Scroll */}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          {
+            position: "absolute",
+            left: space.margin,
+            right: space.margin,
+            top: 0,
+            zIndex: 10,
+            paddingTop: insets.top + space.stack,
+          },
+          compactSearchStyle,
+        ]}
+      >
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel="Search trips"
+          onPress={submitSearch}
+          innerStyle={[
+            {
+              minHeight: 48,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              borderRadius: radius.pill,
+              paddingLeft: 16,
+              paddingRight: 6,
+              backgroundColor: colors.dockSurface,
+              borderWidth: 1,
+              borderColor: colors.border,
+            },
+            depthStyles.floating,
+          ]}
+        >
+          <AppIcon name="magnifyingglass" color={colors.primary} size={18} />
+          <BrandText variant="caption" style={{ flex: 1 }} tone="muted" numberOfLines={1}>
+            {destination || `Search in ${city}...`}
+          </BrandText>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: radius.pill,
+              backgroundColor: colors.accent,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <AppIcon name="arrow.right" color={colors.accentForeground} size={16} />
+          </View>
         </ScalePressable>
       </Animated.View>
 
-      <AppSheet
+      <BottomSheet
         visible={openFilter === "Notifications"}
         title="Trip updates"
-        caption="Your next trip is ready when you are. There are no new sample updates."
+        caption="Sample notification feed for this prototype."
         onClose={() => setOpenFilter(null)}
       >
-        <View className="rounded-card bg-card p-inset">
-          <BrandText variant="body" style={{ fontFamily: fonts.semibold }}>Nothing new just yet</BrandText>
-          <BrandText variant="caption" tone="muted" className="mt-stack">When a booking changes, its update will show up here.</BrandText>
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: radius.card,
+            padding: space.inset,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          <BrandText variant="body" style={{ fontFamily: fonts.bold }}>
+            You’re all caught up
+          </BrandText>
+          <BrandText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+            Live booking updates and driver alerts will appear here.
+          </BrandText>
         </View>
-      </AppSheet>
+      </BottomSheet>
+
       {openFilter && openFilter !== "Notifications" ? (
-        <AppSheet
+        <BottomSheet
           visible
-          title={`Choose ${openFilter.toLowerCase()}`}
-          caption={openFilter === "Dates" ? "Sample travel timing" : undefined}
+          title={openFilter === "City" ? "Choose city" : `Select ${openFilter.toLowerCase()}`}
+          caption="Sample filter option"
           onClose={() => setOpenFilter(null)}
         >
-          <View className="gap-stack">
-            {filterOptions[openFilter].map((option) => (
-              <ScalePressable key={option} accessibilityRole="button" accessibilityState={{ selected: pickedValues === option }} onPress={() => chooseFilter(option)} className="min-h-[52px] rounded-control active:bg-secondary" innerClassName="min-h-[52px] flex-row items-center justify-between rounded-control px-inset" innerStyle={{ backgroundColor: colors.card }}>
-                <BrandText variant="body" style={{ fontFamily: pickedValues === option ? fonts.semibold : fonts.body }}>{option}</BrandText>
-                {pickedValues === option ? <AppIcon name="checkmark" color={colors.primary} /> : null}
-              </ScalePressable>
-            ))}
+          <View style={{ gap: 8 }}>
+            {filterOptions[openFilter].map((option) => {
+              const selected = pickedValue === option;
+              return (
+                <ScalePressable
+                  key={option}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => chooseFilter(option)}
+                  innerStyle={{
+                    minHeight: 50,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderRadius: radius.control,
+                    paddingHorizontal: space.inset,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: selected ? colors.primary : colors.border,
+                  }}
+                >
+                  <BrandText
+                    variant="body"
+                    style={{ fontFamily: selected ? fonts.bold : fonts.body }}
+                  >
+                    {option}
+                  </BrandText>
+                  {selected ? <AppIcon name="checkmark" color={colors.primary} size={18} /> : null}
+                </ScalePressable>
+              );
+            })}
           </View>
-        </AppSheet>
+        </BottomSheet>
       ) : null}
     </MainScreenFrame>
   );
 }
 
-function MiniPhotoCard({ uri, title, detail, onPress }: { uri: string; title: string; detail: string; onPress: () => void }) {
+function MiniPhotoCard({
+  source,
+  eyebrow,
+  title,
+  detail,
+  onPress,
+}: {
+  source: ImageSource;
+  eyebrow: string;
+  title: string;
+  detail: string;
+  onPress: () => void;
+}) {
   const colors = useThemeColors();
   return (
-    <ScalePressable accessibilityRole="button" accessibilityLabel={`${title}, ${detail}`} onPress={onPress} className="min-h-[104px] overflow-hidden rounded-card active:opacity-90" innerClassName="min-h-[104px] flex-1 justify-end overflow-hidden rounded-card p-inset">
-      <Photo uri={uri} accessibilityLabel={title} className="absolute inset-0 h-full w-full" />
-      <View className="absolute inset-0" style={{ backgroundColor: colors.heroScrim, opacity: 0.82 }} />
-      <BrandText variant="eyebrow" tone="inverseMuted" className="mb-inline uppercase tracking-widest">AIRPORT</BrandText>
-      <BrandText variant="body" tone="inverse" style={{ fontFamily: fonts.semibold }}>{title}</BrandText>
-      <BrandText variant="caption" tone="inverseMuted">{detail}</BrandText>
+    <ScalePressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${detail}`}
+      onPress={onPress}
+      style={{ flex: 1 }}
+      innerStyle={{
+        flex: 1,
+        justifyContent: "flex-end",
+        overflow: "hidden",
+        borderRadius: radius.card,
+        padding: 12,
+      }}
+    >
+      <Image
+        source={source}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        transition={durations.symbol}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      />
+      <LinearGradient
+        colors={["rgba(0,32,24,0.10)", colors.heroScrim]}
+        locations={[0.08, 1]}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      />
+      <BrandText
+        variant="nav"
+        tone="inverseMuted"
+        style={{ textTransform: "uppercase", letterSpacing: 0.6 }}
+      >
+        {eyebrow}
+      </BrandText>
+      <BrandText
+        variant="body"
+        tone="inverse"
+        style={{ fontFamily: fonts.bold, fontSize: 14, lineHeight: 18 }}
+      >
+        {title}
+      </BrandText>
+      <BrandText variant="nav" tone="inverseMuted">
+        {detail}
+      </BrandText>
     </ScalePressable>
   );
 }

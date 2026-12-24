@@ -1,21 +1,45 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
+import { useReduceMotion } from "@/lib/motion";
 import { useToastClearance } from "@/lib/toast-clearance";
-import { fonts, metrics, radius, space, useAppColorScheme, useDepthStyles, useThemeColors } from "@/lib/theme";
+import {
+  durations,
+  fonts,
+  metrics,
+  radius,
+  space,
+  useAppColorScheme,
+  useDepthStyles,
+  useThemeColors,
+} from "@/lib/theme";
 
 import { AppIcon, AppSheet, BrandText, ScalePressable } from "./Primitives";
 
 export type MainTab = "explore" | "bookings" | "offers" | "profile";
 
-const tabs: { key: MainTab; label: string; icon: string; route: "/" | "/bookings" | "/offers" | "/profile" }[] = [
+const tabs: {
+  key: MainTab;
+  label: string;
+  icon: string;
+  route: "/" | "/bookings" | "/offers" | "/profile";
+}[] = [
   { key: "explore", label: "Home", icon: "house.fill", route: "/" },
   { key: "bookings", label: "Bookings", icon: "calendar", route: "/bookings" },
   { key: "offers", label: "Offers", icon: "tag.fill", route: "/offers" },
   { key: "profile", label: "Profile", icon: "person.circle", route: "/profile" },
 ];
+
+const DOCK_HEIGHT = 70;
+const CENTER_BTN_SIZE = 56;
 
 function BottomDock({ active }: { active: MainTab }) {
   const [sheet, setSheet] = useState<"create" | "help" | null>(null);
@@ -23,57 +47,149 @@ function BottomDock({ active }: { active: MainTab }) {
   const colors = useThemeColors();
   const depthStyles = useDepthStyles();
   const dark = useAppColorScheme() === "dark";
-  useToastClearance(metrics.dockHeight + space.group + insets.bottom);
-  const shellStyle = {
-    position: "absolute" as const,
-    left: space.margin,
-    right: space.margin,
-    bottom: Math.max(insets.bottom, space.stack) + space.stack,
-    height: metrics.dockHeight,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.dockBorder,
-    backgroundColor: colors.dockSurface,
-    ...depthStyles.floating,
-  };
-  const sheetItems = sheet === "create"
-    ? [
-        { title: "Cab", detail: "Local, airport or outstation", icon: "car", route: "/cab" as const },
-        { title: "Package", detail: "A ready-made getaway", icon: "briefcase", route: "/package" as const },
-        { title: "Stay", detail: "Homestays near Bengaluru", icon: "house", route: "/stays" as const },
-        { title: "Rental", detail: "Self-drive cars and bikes", icon: "car", route: "/stays" as const },
-      ]
-    : [];
+  const bottomOffset = Math.max(insets.bottom, 12);
+
+  useToastClearance(DOCK_HEIGHT + bottomOffset + space.group);
+
+  const sheetItems =
+    sheet === "create"
+      ? [
+          { title: "Cab", detail: "Local, airport or outstation", icon: "car", route: "/cab" as const },
+          { title: "Cab Package", detail: "Sightseeing circuits from Bengaluru", icon: "map", route: "/cab-packages" as const },
+          { title: "Tour Package", detail: "Multi-day curated getaways", icon: "briefcase", route: "/packages" as const },
+          { title: "Stay", detail: "Homestays near Bengaluru", icon: "house", route: "/stays?filter=Homestay" as const },
+          { title: "Rental", detail: "Self-drive cars and bikes", icon: "bicycle", route: "/stays?filter=Self-drive" as const },
+        ]
+      : [];
 
   return (
     <>
-      <View className="absolute left-margin right-margin z-20 flex-row items-center justify-between rounded-full px-stack" style={shellStyle} accessibilityRole="tablist">
-        {tabs.slice(0, 2).map((tab) => <DockTab key={tab.key} label={tab.label} icon={tab.icon} route={tab.route} selected={active === tab.key} onPress={() => router.replace(tab.route)} />)}
+      {/* Floating Help Button — clean compact circle above the dock */}
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          right: space.margin,
+          bottom: bottomOffset + DOCK_HEIGHT + 16,
+          zIndex: 25,
+        }}
+      >
         <ScalePressable
           accessibilityRole="button"
-          accessibilityLabel="Create a booking"
-          onPress={() => setSheet("create")}
-          className="min-h-[56px] min-w-[56px] items-center justify-center rounded-full bg-accent active:bg-accent"
-          innerClassName="min-h-[56px] min-w-[56px] items-center justify-center rounded-full"
-          innerStyle={{ backgroundColor: colors.accent, ...depthStyles.floating }}
+          accessibilityLabel="WhatsApp help (sample)"
+          onPress={() => setSheet("help")}
+          innerStyle={[
+            {
+              height: 44,
+              borderRadius: radius.pill,
+              paddingHorizontal: 14,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              backgroundColor: colors.whatsapp,
+              borderWidth: 2,
+              borderColor: colors.background,
+            },
+            depthStyles.floating,
+          ]}
         >
-          <AppIcon name="plus" size={metrics.iconLarge} color={colors.accentForeground} />
+          <AppIcon name="bubble" color={colors.imageText} size={16} />
+          <BrandText
+            variant="caption"
+            numberOfLines={1}
+            style={{
+              color: colors.imageText,
+              fontFamily: fonts.bold,
+              fontSize: 13,
+              lineHeight: 16,
+            }}
+          >
+            Help
+          </BrandText>
         </ScalePressable>
-        {tabs.slice(2).map((tab) => <DockTab key={tab.key} label={tab.label} icon={tab.icon} route={tab.route} selected={active === tab.key} onPress={() => router.replace(tab.route)} />)}
       </View>
 
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel="WhatsApp help (sample)"
-        onPress={() => setSheet("help")}
-        className="absolute right-margin z-20 min-h-[48px] min-w-[48px] items-center justify-center rounded-full bg-card active:bg-secondary"
-        style={{ bottom: Math.max(insets.bottom, space.stack) + metrics.dockHeight + space.group }}
-        innerClassName="min-h-[48px] min-w-[48px] flex-row items-center justify-center gap-stack rounded-full px-inset"
-        innerStyle={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, ...depthStyles.card }}
+      {/* Floating Pill Bottom Navigation Dock */}
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          left: space.margin - 4,
+          right: space.margin - 4,
+          bottom: bottomOffset,
+          zIndex: 20,
+        }}
       >
-        <AppIcon name="bubble" color={dark ? colors.primary : colors.forest} size={metrics.iconMedium} />
-        <BrandText variant="caption" style={{ fontFamily: fonts.semibold }}>WhatsApp</BrandText>
-      </ScalePressable>
+        <View
+          accessibilityRole="tablist"
+          style={[
+            {
+              height: DOCK_HEIGHT,
+              borderRadius: radius.pill,
+              borderWidth: 1,
+              borderColor: colors.dockBorder,
+              backgroundColor: colors.dockSurface,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: 8,
+            },
+            depthStyles.floating,
+          ]}
+        >
+          {tabs.slice(0, 2).map((tab) => (
+            <DockTab
+              key={tab.key}
+              label={tab.label}
+              icon={tab.icon}
+              selected={active === tab.key}
+              onPress={() => router.replace(tab.route)}
+            />
+          ))}
+
+          {/* Raised Center Create Button */}
+          <View
+            style={{
+              width: CENTER_BTN_SIZE + 8,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Create a booking"
+              onPress={() => setSheet("create")}
+              style={{ marginTop: -22 }}
+              innerStyle={[
+                {
+                  width: CENTER_BTN_SIZE,
+                  height: CENTER_BTN_SIZE,
+                  borderRadius: radius.pill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.accent,
+                  borderWidth: 3.5,
+                  borderColor: colors.background,
+                },
+                depthStyles.floating,
+              ]}
+            >
+              <AppIcon name="plus" size={26} color={colors.accentForeground} />
+            </ScalePressable>
+          </View>
+
+          {tabs.slice(2).map((tab) => (
+            <DockTab
+              key={tab.key}
+              label={tab.label}
+              icon={tab.icon}
+              selected={active === tab.key}
+              onPress={() => router.replace(tab.route)}
+            />
+          ))}
+        </View>
+      </View>
 
       <AppSheet
         visible={sheet === "create"}
@@ -81,22 +197,59 @@ function BottomDock({ active }: { active: MainTab }) {
         caption="Choose a way to get out and explore."
         onClose={() => setSheet(null)}
       >
-        <View className="gap-stack">
+        <View style={{ gap: 10 }}>
           {sheetItems.map((item) => (
-            <DockSheetItem key={item.title} {...item} onPress={() => { setSheet(null); router.push(item.route); }} />
+            <DockSheetItem
+              key={item.title}
+              icon={item.icon}
+              title={item.title}
+              detail={item.detail}
+              onPress={() => {
+                setSheet(null);
+                router.push(item.route as never);
+              }}
+            />
           ))}
         </View>
       </AppSheet>
 
       <AppSheet
         visible={sheet === "help"}
-        title="A little help goes a long way"
-        caption="WhatsApp support is shown here as a sample. No messages are sent from this prototype."
+        title="WhatsApp Trip Desk"
+        caption="Sample concierge preview. No messages are sent from this prototype."
         onClose={() => setSheet(null)}
       >
-        <View className="rounded-card bg-card p-inset">
-          <BrandText variant="body" style={{ fontFamily: fonts.semibold }}>Your trip team</BrandText>
-          <BrandText variant="caption" tone="muted" className="mt-stack">Connect a WhatsApp business number when you’re ready to offer live support.</BrandText>
+        <View
+          style={{
+            borderRadius: radius.card,
+            padding: space.inset,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: radius.pill,
+                backgroundColor: colors.whatsapp,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <AppIcon name="bubble" size={18} color={colors.imageText} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <BrandText variant="body" style={{ fontFamily: fonts.bold }}>
+                Xplorwing Concierge · Bengaluru
+              </BrandText>
+              <BrandText variant="caption" tone="muted">
+                {dark ? "24/7 trip support (sample)" : "Usually replies in 2 mins (sample)"}
+              </BrandText>
+            </View>
+          </View>
         </View>
       </AppSheet>
     </>
@@ -106,50 +259,155 @@ function BottomDock({ active }: { active: MainTab }) {
 function DockTab({
   label,
   icon,
-  route: _route,
   selected,
   onPress,
 }: {
   label: string;
   icon: string;
-  route: "/" | "/bookings" | "/offers" | "/profile";
   selected: boolean;
   onPress: () => void;
 }) {
   const colors = useThemeColors();
+  const reduceMotion = useReduceMotion();
   const tint = selected ? colors.primary : colors.mutedForeground;
+  const indicatorScale = useSharedValue(selected ? 1 : 0.72);
+  const indicatorOpacity = useSharedValue(selected ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      indicatorScale.value = 1;
+      indicatorOpacity.value = selected ? 1 : 0;
+      return;
+    }
+    indicatorScale.value = withSpring(selected ? 1 : 0.72, {
+      duration: durations.card,
+      dampingRatio: 0.82,
+    });
+    indicatorOpacity.value = withTiming(selected ? 1 : 0, {
+      duration: durations.symbol,
+    });
+  }, [indicatorOpacity, indicatorScale, reduceMotion, selected]);
+
+  const indicatorStyle = useAnimatedStyle(() => ({
+    opacity: indicatorOpacity.value,
+    transform: [{ scale: indicatorScale.value }],
+  }));
+
   return (
     <ScalePressable
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      className="min-h-[56px] min-w-[52px] flex-1 items-center justify-center rounded-full active:bg-secondary"
-      innerClassName="min-h-[56px] min-w-[52px] flex-1 items-center justify-center gap-inline rounded-full"
+      style={{ flex: 1, height: "100%", justifyContent: "center" }}
+      innerStyle={{
+        width: "100%",
+        height: 54,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 3,
+      }}
     >
-      <AppIcon name={icon} size={metrics.iconMedium} color={tint} />
-      <BrandText variant="nav" tone={selected ? "primary" : "muted"}>{label}</BrandText>
+      <View
+        style={{
+          width: 44,
+          height: 28,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              width: 44,
+              height: 28,
+              borderRadius: radius.pill,
+              backgroundColor: colors.softAccent,
+            },
+            indicatorStyle,
+          ]}
+        />
+        <AppIcon name={icon} size={20} color={tint} />
+      </View>
+      <BrandText
+        variant="nav"
+        tone={selected ? "primary" : "muted"}
+        numberOfLines={1}
+        style={{
+          fontSize: 10.5,
+          lineHeight: 13,
+          fontFamily: selected ? fonts.bold : fonts.medium,
+          textAlign: "center",
+        }}
+      >
+        {label}
+      </BrandText>
     </ScalePressable>
   );
 }
 
-function DockSheetItem({ icon, title, detail, onPress }: { icon: string; title: string; detail: string; onPress: () => void }) {
+function DockSheetItem({
+  icon,
+  title,
+  detail,
+  onPress,
+}: {
+  icon: string;
+  title: string;
+  detail: string;
+  onPress: () => void;
+}) {
   const colors = useThemeColors();
   return (
-    <ScalePressable accessibilityRole="button" onPress={onPress} className="min-h-[64px] rounded-card active:bg-secondary" innerClassName="min-h-[64px] flex-row items-center gap-inset rounded-card px-inset" innerStyle={{ backgroundColor: colors.card }}>
-      <View className="h-11 w-11 items-center justify-center rounded-full bg-muted">
-        <AppIcon name={icon} size={metrics.iconMedium} color={colors.primary} />
+    <ScalePressable
+      accessibilityRole="button"
+      onPress={onPress}
+      innerStyle={{
+        minHeight: 64,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        borderRadius: radius.card,
+        paddingHorizontal: 14,
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+      }}
+    >
+      <View
+        style={{
+          width: 42,
+          height: 42,
+          borderRadius: radius.pill,
+          backgroundColor: colors.secondary,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <AppIcon name={icon} size={20} color={colors.primary} />
       </View>
-      <View className="flex-1 gap-inline">
-        <BrandText variant="body" style={{ fontFamily: fonts.semibold }}>{title}</BrandText>
-        <BrandText variant="caption" tone="muted">{detail}</BrandText>
+      <View style={{ flex: 1, gap: 2 }}>
+        <BrandText variant="body" style={{ fontFamily: fonts.bold }}>
+          {title}
+        </BrandText>
+        <BrandText variant="caption" tone="muted">
+          {detail}
+        </BrandText>
       </View>
-      <AppIcon name="chevron.right" size={metrics.iconSmall} color={colors.mutedForeground} />
+      <AppIcon name="chevron.right" size={16} color={colors.mutedForeground} />
     </ScalePressable>
   );
 }
 
-export function MainScreenFrame({ active, children }: { active: MainTab; children: ReactNode }) {
+export function MainScreenFrame({
+  active,
+  children,
+}: {
+  active: MainTab;
+  children: ReactNode;
+}) {
   const colors = useThemeColors();
   return (
     <KeyboardAvoidingView
