@@ -276,33 +276,33 @@ export const popularDestinations = [
 ] as const;
 
 export const localHourlyPlans = [
-  { id: "4h", label: "4 hrs · 40 km", price: "from ₹1,399" },
-  { id: "8h", label: "8 hrs · 80 km", price: "from ₹2,199" },
-  { id: "12h", label: "12 hrs · 120 km", price: "from ₹2,999" },
+  { id: "4h", label: "4 hrs · 40 km", price: "from ₹1,100" },
+  { id: "8h", label: "8 hrs · 80 km", price: "from ₹2,100" },
+  { id: "12h", label: "12 hrs · 120 km", price: "from ₹3,000" },
 ] as const;
 
 export const quickRides = [
   {
     id: "airport",
     label: "Airport",
-    detail: "From Bengaluru",
-    price: "₹999",
+    detail: "Up to 35 km · Sedan",
+    price: "₹1,099",
     rideType: "Airport",
     icon: "airplane",
   },
   {
     id: "local",
     label: "Local · 4 hours",
-    detail: "City at your pace",
-    price: "₹1,399",
+    detail: "40 km · Sedan",
+    price: "₹1,100",
     rideType: "Local Hourly",
     icon: "car",
   },
   {
     id: "outstation",
     label: "Outstation",
-    detail: "One-way journeys",
-    price: "₹12/km",
+    detail: "Round-trip · Sedan",
+    price: "₹13/km",
     rideType: "Outstation",
     icon: "map",
   },

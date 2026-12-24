@@ -44,7 +44,7 @@ import {
 } from "@/mock/xplorwing";
 
 export default function CabScreen() {
-  const params = useLocalSearchParams<{ type?: string }>();
+  const params = useLocalSearchParams<{ type?: string; drop?: string; km?: string }>();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const depthStyles = useDepthStyles();
@@ -60,8 +60,11 @@ export default function CabScreen() {
   const timeSlots = useMemo(() => getCabTimeSlots(), []);
 
   const [rideType, setRideType] = useState<RideType>(initialType);
+  const paramKm = params.km ? Number(params.km) : 0;
   const [pickup, setPickup] = useState(BENGALURU_PICKUP_PRESETS[1].address);
-  const [drop, setDrop] = useState("Kempegowda International Airport");
+  const [drop, setDrop] = useState(
+    params.drop ?? (initialType === "Airport" ? "Kempegowda International Airport" : OUTSTATION_ROUTE_PRESETS[0].toCity),
+  );
   const [selectedVehicle, setSelectedVehicle] = useState<string>(vehicles[0].id);
   const [hourlyPlan, setHourlyPlan] = useState<string>(localHourlyPlans[0].id);
   const [outstationMode, setOutstationMode] = useState<"One-way" | "Round-trip">(
@@ -86,6 +89,8 @@ export default function CabScreen() {
         ? "SUV"
         : "Sedan";
 
+  const customKm = paramKm > 0 && drop === params.drop ? paramKm : selectedRoute.distanceKm;
+
   const fare = useMemo(
     () =>
       estimateCabTripFare({
@@ -93,10 +98,11 @@ export default function CabScreen() {
         vehicle: vehicleCategory,
         hourlyPlan,
         outstationMode,
-        distanceKm: selectedRoute.distanceKm,
+        distanceKm: customKm,
         bufferKmId: rideType === "Outstation" ? bufferId : null,
+        pickupTime: selectedTime,
       }),
-    [bufferId, hourlyPlan, outstationMode, rideType, selectedRoute.distanceKm, vehicleCategory],
+    [bufferId, customKm, hourlyPlan, outstationMode, rideType, selectedTime, vehicleCategory],
   );
 
   const swapLocations = () => {
@@ -106,7 +112,7 @@ export default function CabScreen() {
 
   const heroSource =
     rideType === "Airport"
-      ? photos.airportCab
+      ? photos.dzire
       : rideType === "Outstation"
         ? photos.mysore
         : photos.hondaCity;
@@ -514,8 +520,9 @@ export default function CabScreen() {
                 vehicle: cat,
                 hourlyPlan,
                 outstationMode,
-                distanceKm: selectedRoute.distanceKm,
+                distanceKm: customKm,
                 bufferKmId: rideType === "Outstation" ? bufferId : null,
+                pickupTime: selectedTime,
               });
               return (
                 <ScalePressable

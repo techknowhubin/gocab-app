@@ -1,6 +1,6 @@
-// Pure read-only fleet, pickup preset, route, buffer, and timing rules mirrored
-// from D:\AntiGravity-Workspace\wings\src\lib\ (cabFleetConfig.ts, cabTiming.ts,
-// cabPackageStorage.ts, defaultOutstationRoutes.json).
+// EXACT read-only fare rules, fleet rates, pickup presets, routes, buffers & timing
+// mirrored directly from D:\AntiGravity-Workspace\wings\src\lib\olaMaps.ts,
+// cabFleetConfig.ts, cabTiming.ts, and cabPackageStorage.ts.
 
 export interface PickupPreset {
   label: string;
@@ -41,23 +41,36 @@ export const OUTSTATION_ROUTE_PRESETS: readonly OutstationRoutePreset[] = [
 
 export type FleetCategory = "Sedan" | "MUV" | "SUV";
 
-export const FLEET_RATE_PER_KM: Record<FleetCategory, number> = {
-  Sedan: 12,
-  MUV: 15,
-  SUV: 18,
-};
-
-export const AIRPORT_BASE_FARE: Record<FleetCategory, number> = {
-  Sedan: 999,
-  MUV: 1399,
-  SUV: 1799,
-};
-
-export const LOCAL_HOURLY_BASE: Record<string, Record<FleetCategory, number>> = {
-  "4h": { Sedan: 1399, MUV: 1799, SUV: 2299 },
-  "8h": { Sedan: 2199, MUV: 2899, SUV: 3499 },
-  "12h": { Sedan: 2999, MUV: 3799, SUV: 4499 },
-};
+/** Exact `DEFAULT_CAB_FARE_SETTINGS` from wings/src/lib/olaMaps.ts */
+export const EXACT_CAB_RATES = {
+  platformFeePercent: 5,
+  driverBataPerDay: 500,
+  minOutstationOneWayKm: 150,
+  minOutstationRoundTripKm: 250,
+  minKmPerDay: 250,
+  airportIncludedKm: 35,
+  airportPickupParkingCharge: 350,
+  timeCharges: {
+    earlyMorning: 150, // 06:00 – 07:59
+    evening: 150, // 18:00 – 20:59
+    lateNight: 300, // 21:00 – 05:59
+  },
+  outstation: {
+    Sedan: { roundTripPerKm: 13, oneWayPerKm: 16, baseMinFare: 2200, extraHrRate: 150 },
+    MUV: { roundTripPerKm: 16, oneWayPerKm: 19, baseMinFare: 2800, extraHrRate: 200 },
+    SUV: { roundTripPerKm: 19, oneWayPerKm: 23, baseMinFare: 3400, extraHrRate: 250 },
+  },
+  local: {
+    Sedan: { "4h": 1100, "8h": 2100, "12h": 3000, extraKm: 15, extraHr: 150, p2pBase: 499, p2pPerKm: 18 },
+    MUV: { "4h": 1500, "8h": 2700, "12h": 3800, extraKm: 19, extraHr: 200, p2pBase: 699, p2pPerKm: 22 },
+    SUV: { "4h": 1900, "8h": 3400, "12h": 4600, extraKm: 22, extraHr: 250, p2pBase: 899, p2pPerKm: 26 },
+  },
+  airport: {
+    Sedan: { baseFare: 1099, extraKmRate: 14 },
+    MUV: { baseFare: 1699, extraKmRate: 18 },
+    SUV: { baseFare: 2299, extraKmRate: 24 },
+  },
+} as const;
 
 export interface BufferKmPackage {
   id: string;
@@ -79,10 +92,22 @@ export interface CabTimeSlot {
   label: string;
 }
 
-/**
- * Generates tomorrow's 30-minute time slots honoring the web app's
- * 15-hour minimum advance rule (zero external date library needed).
- */
+export function getTimeWindowCharge(timeHHMM?: string): { amount: number; label: string | null } {
+  if (!timeHHMM) return { amount: 0, label: null };
+  const hour = Number(timeHHMM.split(":")[0]);
+  if (!Number.isFinite(hour)) return { amount: 0, label: null };
+  if (hour >= 6 && hour < 8) {
+    return { amount: EXACT_CAB_RATES.timeCharges.earlyMorning, label: "Early morning (6–8 AM)" };
+  }
+  if (hour >= 18 && hour < 21) {
+    return { amount: EXACT_CAB_RATES.timeCharges.evening, label: "Evening driver charge (6–9 PM)" };
+  }
+  if (hour >= 21 || hour < 6) {
+    return { amount: EXACT_CAB_RATES.timeCharges.lateNight, label: "Late night charge (9 PM–6 AM)" };
+  }
+  return { amount: 0, label: null };
+}
+
 export function getNextCabDates(): { key: string; label: string }[] {
   const days: { key: string; label: string }[] = [];
   const now = new Date();
@@ -96,7 +121,10 @@ export function getNextCabDates(): { key: string; label: string }[] {
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
-    const label = i === 0 ? `Earliest · ${d.getDate()} ${months[d.getMonth()]}` : `${weekday[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+    const label =
+      i === 0
+        ? `Earliest · ${d.getDate()} ${months[d.getMonth()]}`
+        : `${weekday[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
     days.push({ key: `${yyyy}-${mm}-${dd}`, label });
   }
   return days;
@@ -124,33 +152,78 @@ export function estimateCabTripFare(params: {
   outstationMode: "One-way" | "Round-trip";
   distanceKm: number;
   bufferKmId: string | null;
-}): { total: number; summary: string } {
-  const { rideType, vehicle, hourlyPlan, outstationMode, distanceKm, bufferKmId } = params;
+  pickupTime?: string;
+}): {
+  baseFare: number;
+  driverAllowance: number;
+  timeCharge: number;
+  platformFee: number;
+  bufferPrice: number;
+  total: number;
+  summary: string;
+} {
+  const { rideType, vehicle, hourlyPlan, outstationMode, distanceKm, bufferKmId, pickupTime } = params;
+  const timeInfo = getTimeWindowCharge(pickupTime);
+  const feePct = EXACT_CAB_RATES.platformFeePercent / 100;
 
   if (rideType === "Airport") {
+    const baseFare = EXACT_CAB_RATES.airport[vehicle].baseFare;
+    const subtotal = baseFare + timeInfo.amount;
+    const platformFee = Math.round(subtotal * feePct);
     return {
-      total: AIRPORT_BASE_FARE[vehicle],
-      summary: "Fixed airport transfer estimate",
+      baseFare,
+      driverAllowance: 0,
+      timeCharge: timeInfo.amount,
+      platformFee,
+      bufferPrice: 0,
+      total: subtotal + platformFee,
+      summary: `Up to ${EXACT_CAB_RATES.airportIncludedKm} km + ${EXACT_CAB_RATES.platformFeePercent}% fee`,
     };
   }
 
   if (rideType === "Local Hourly") {
-    const planRates = LOCAL_HOURLY_BASE[hourlyPlan] ?? LOCAL_HOURLY_BASE["4h"];
+    const localRule = EXACT_CAB_RATES.local[vehicle];
+    const baseFare =
+      hourlyPlan === "8h"
+        ? localRule["8h"]
+        : hourlyPlan === "12h"
+          ? localRule["12h"]
+          : localRule["4h"];
+    const subtotal = baseFare + timeInfo.amount;
+    const platformFee = Math.round(subtotal * feePct);
     return {
-      total: planRates[vehicle],
-      summary: "Includes fuel & chauffeur",
+      baseFare,
+      driverAllowance: 0,
+      timeCharge: timeInfo.amount,
+      platformFee,
+      bufferPrice: 0,
+      total: subtotal + platformFee,
+      summary: `Extra ₹${localRule.extraKm}/km · ₹${localRule.extraHr}/hr`,
     };
   }
 
-  const multiplier = outstationMode === "Round-trip" ? 2 : 1;
-  const billableKm = Math.max(distanceKm * multiplier, outstationMode === "Round-trip" ? 250 : 120);
-  const base = billableKm * FLEET_RATE_PER_KM[vehicle];
-  const driverAllowance = outstationMode === "Round-trip" ? 400 : 300;
+  const rule = EXACT_CAB_RATES.outstation[vehicle];
+  const isRound = outstationMode === "Round-trip";
+  const rate = isRound ? rule.roundTripPerKm : rule.oneWayPerKm;
+  const rawKm = isRound ? distanceKm * 2 : distanceKm;
+  const billableKm = Math.max(
+    rawKm,
+    isRound ? EXACT_CAB_RATES.minOutstationRoundTripKm : EXACT_CAB_RATES.minOutstationOneWayKm,
+  );
+  const baseFare = Math.max(Math.round(billableKm * rate), rule.baseMinFare);
+  const driverAllowance = EXACT_CAB_RATES.driverBataPerDay;
   const bufferPkg = OUTSTATION_BUFFER_PACKAGES.find((b) => b.id === bufferKmId);
   const bufferPrice = bufferPkg ? bufferPkg.prices[vehicle] : 0;
+  const subtotal = baseFare + driverAllowance + bufferPrice + timeInfo.amount;
+  const platformFee = Math.round(subtotal * feePct);
 
   return {
-    total: Math.round(base + driverAllowance + bufferPrice),
-    summary: `~${billableKm} km × ₹${FLEET_RATE_PER_KM[vehicle]}/km + driver${bufferPrice > 0 ? ` + ${bufferPkg?.label}` : ""}`,
+    baseFare,
+    driverAllowance,
+    timeCharge: timeInfo.amount,
+    platformFee,
+    bufferPrice,
+    total: subtotal + platformFee,
+    summary: `${billableKm} km × ₹${rate}/km + ₹${driverAllowance} driver + ${EXACT_CAB_RATES.platformFeePercent}% fee`,
   };
 }

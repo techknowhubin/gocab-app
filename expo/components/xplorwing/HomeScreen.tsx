@@ -26,6 +26,12 @@ import {
 } from "@/lib/theme";
 import { CAB_PKG_CATEGORY_LABEL, estimateCabPkgFare } from "@/lib/cabPackageFare";
 import { useReadOnlyCabPackages, useReadOnlyPackages } from "@/lib/hooks/useCatalog";
+import {
+  CAB_ROUTE_STATES,
+  STATE_CAB_ROUTES,
+  estimateOneWaySedanFare,
+  type CabRouteStateKey,
+} from "@/lib/stateCabRoutes";
 import { categories, getaways, photos, popularDestinations, profileData, quickRides } from "@/mock/xplorwing";
 
 import { MainScreenFrame } from "./BottomDock";
@@ -67,6 +73,7 @@ export function HomeScreen() {
   const [dates, setDates] = useState("Dates");
   const [people, setPeople] = useState("People");
   const [openFilter, setOpenFilter] = useState<FilterName | null>(null);
+  const [selectedState, setSelectedState] = useState<CabRouteStateKey>("karnataka");
   const [refreshing, setRefreshing] = useState(false);
   const { packages: livePackages } = useReadOnlyPackages();
   const { cabPackages, fareComponents } = useReadOnlyCabPackages();
@@ -492,10 +499,10 @@ export function HomeScreen() {
                 }
                 rightBottom={
                   <MiniPhotoCard
-                    source={photos.airportCab}
+                    source={photos.dzire}
                     eyebrow="AIRPORT"
                     title="Airport cabs"
-                    detail="from ₹999 · sample"
+                    detail="from ₹1,099 · Sedan"
                     onPress={() => router.push("/cab?type=Airport")}
                   />
                 }
@@ -570,6 +577,141 @@ export function HomeScreen() {
                     </View>
                   </ScalePressable>
                 ))}
+              </ScrollView>
+            </Animated.View>
+
+            {/* State-wise Outstation Cab Fares (matches web app CabFareSection) */}
+            <Animated.View entering={entrance(4)} style={{ marginBottom: space.group }}>
+              <SectionHeader
+                title="Outstation cab fares"
+                action="Book"
+                onPress={() => router.push({ pathname: "/cab", params: { type: "Outstation" } })}
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8, marginBottom: 12, paddingRight: space.margin }}
+              >
+                {CAB_ROUTE_STATES.map((st) => {
+                  const active = selectedState === st.key;
+                  return (
+                    <ScalePressable
+                      key={st.key}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setSelectedState(st.key)}
+                      innerStyle={{
+                        height: 36,
+                        paddingHorizontal: 14,
+                        borderRadius: radius.pill,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: active ? colors.forest : colors.secondary,
+                        borderWidth: 1,
+                        borderColor: active ? colors.forest : colors.border,
+                      }}
+                    >
+                      <BrandText
+                        variant="caption"
+                        numberOfLines={1}
+                        style={{
+                          fontFamily: active ? fonts.bold : fonts.medium,
+                          color: active ? colors.imageText : colors.foreground,
+                          fontSize: 12.5,
+                        }}
+                      >
+                        {st.label}
+                      </BrandText>
+                    </ScalePressable>
+                  );
+                })}
+              </ScrollView>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: space.margin }}
+              >
+                {(STATE_CAB_ROUTES[selectedState] ?? []).map((route) => {
+                  const fare = estimateOneWaySedanFare(route.distanceKm);
+                  return (
+                    <ScalePressable
+                      key={route.id}
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push({
+                          pathname: "/cab",
+                          params: {
+                            type: "Outstation",
+                            drop: route.toCity,
+                            km: String(route.distanceKm),
+                          },
+                        })
+                      }
+                      innerStyle={[
+                        {
+                          width: 176,
+                          borderRadius: radius.card,
+                          padding: 14,
+                          gap: 8,
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                        },
+                        depthStyles.card,
+                      ]}
+                    >
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        <BrandText
+                          variant="eyebrow"
+                          tone="primary"
+                          style={{ letterSpacing: 0.5 }}
+                        >
+                          {route.fromCode} → {route.toCode}
+                        </BrandText>
+                        <AppIcon name="arrow.right" size={14} color={colors.mutedForeground} />
+                      </View>
+                      <View style={{ gap: 2 }}>
+                        <BrandText
+                          variant="body"
+                          numberOfLines={1}
+                          style={{ fontFamily: fonts.bold, fontSize: 15 }}
+                        >
+                          {route.toCity}
+                        </BrandText>
+                        <BrandText variant="nav" tone="muted" numberOfLines={1}>
+                          {route.distanceKm} km · {route.placeType}
+                        </BrandText>
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "baseline",
+                          justifyContent: "space-between",
+                          paddingTop: 6,
+                          borderTopWidth: 1,
+                          borderTopColor: colors.border,
+                        }}
+                      >
+                        <BrandText variant="nav" tone="muted">
+                          Sedan from
+                        </BrandText>
+                        <BrandText
+                          variant="body"
+                          style={{ fontFamily: fonts.bold, color: colors.primary }}
+                        >
+                          ₹{fare.toLocaleString("en-IN")}
+                        </BrandText>
+                      </View>
+                    </ScalePressable>
+                  );
+                })}
               </ScrollView>
             </Animated.View>
 

@@ -58,10 +58,11 @@ export interface CabPkgFareBreakdown {
   total: number;
 }
 
+/** Exact `DEFAULT_FARE_COMPONENTS` from wings/src/lib/cabPackageEstimator.ts */
 const DEFAULT_RATE_PER_KM: Record<CabPkgVehicle, number> = {
   Sedan: 12,
   SUV: 16,
-  "Premium SUV": 20,
+  "Premium SUV": 22,
 };
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -75,9 +76,6 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/**
- * Estimates round-trip road distance across ordered stops (straight-line × 1.28 road factor).
- */
 export function estimateCircuitKm(
   startLat: number,
   startLng: number,
@@ -102,6 +100,23 @@ export function estimateCircuitKm(
   return Math.max(40, Math.round(total * 1.28));
 }
 
+function getCompAmount(
+  components: CabPkgFareComponent[],
+  key: string,
+  fallback: number,
+): number {
+  const found = components.find((c) => c.is_enabled && c.component_key === key);
+  return found && Number.isFinite(found.amount) && found.amount >= 0 ? found.amount : fallback;
+}
+
+/**
+ * Mirrors `wings/src/lib/cabPackageEstimator.ts` fare formula:
+ * - Vehicle rate: Sedan ₹12/km, SUV (Ertiga) ₹16/km, Premium SUV (Innova) ₹22/km
+ * - Min billable km/day: 300 km (or live DB value)
+ * - Tolls & parking inclusion factor: ₹1.8/km (or live DB value)
+ * - Driver allowance: ₹400/day (or live DB value)
+ * - Night halt: ₹300/night (or live DB value)
+ */
 export function estimateCabPkgFare(
   pkg: Pick<CabPkgItem, "estimatedKm" | "duration_days" | "duration_nights">,
   vehicle: CabPkgVehicle,
@@ -109,35 +124,31 @@ export function estimateCabPkgFare(
 ): CabPkgFareBreakdown {
   const days = Math.max(1, pkg.duration_days || 1);
   const nights = Math.max(0, pkg.duration_nights || 0);
-  const enabled = fareComponents.filter((c) => c.is_enabled);
 
-  // Pick per-km rate matching the selected vehicle if configured in DB
-  const rateComp = enabled.find(
-    (c) =>
-      c.charge_type === "per_km" &&
-      (c.vehicle_category === vehicle ||
-        c.component_name.toLowerCase().includes(vehicle.toLowerCase())),
-  );
-  const perKm = rateComp && rateComp.amount > 0 ? rateComp.amount : DEFAULT_RATE_PER_KM[vehicle];
+  const keyForVehicle =
+    vehicle === "Sedan"
+      ? "sedan_per_km"
+      : vehicle === "SUV"
+        ? "suv_per_km"
+        : "premium_suv_per_km";
+  const perKm = getCompAmount(fareComponents, keyForVehicle, DEFAULT_RATE_PER_KM[vehicle]);
+  const minKmPerDay = getCompAmount(fareComponents, "min_km_per_day", 300);
+  const tollPerKm = getCompAmount(fareComponents, "toll_parking_per_km", 1.8);
+  const driverPerDay = getCompAmount(fareComponents, "driver_allowance", 400);
+  const nightRate = getCompAmount(fareComponents, "night_halt", 300);
 
-  const minKmPerDay = vehicle === "Sedan" ? 250 : 300;
-  const billableKm = days > 1 ? Math.max(pkg.estimatedKm, days * minKmPerDay) : Math.max(pkg.estimatedKm, 80);
+  const billableKm = Math.max(pkg.estimatedKm, days * minKmPerDay);
   const baseFare = Math.round(billableKm * perKm);
+  const tollParking = Math.round(billableKm * tollPerKm);
+  const driverTotal = Math.round(driverPerDay * days);
 
   const lines: { label: string; amount: number }[] = [
     { label: `Base fare (${billableKm} km × ₹${perKm}/km)`, amount: baseFare },
+    { label: `Tolls & parking factor (₹${tollPerKm}/km)`, amount: tollParking },
+    { label: `Driver allowance (${days} day${days > 1 ? "s" : ""})`, amount: driverTotal },
   ];
 
-  // Driver allowance (standard per day or from DB)
-  const driverComp = enabled.find((c) => c.component_key.includes("driver") && c.charge_type === "per_day");
-  const driverPerDay = driverComp && driverComp.amount > 0 ? driverComp.amount : 400;
-  const driverTotal = Math.round(driverPerDay * days);
-  lines.push({ label: `Driver allowance (${days} day${days > 1 ? "s" : ""})`, amount: driverTotal });
-
-  // Night halt if applicable
   if (nights > 0) {
-    const nightComp = enabled.find((c) => c.charge_type === "per_night");
-    const nightRate = nightComp && nightComp.amount > 0 ? nightComp.amount : 300;
     lines.push({
       label: `Night halt (${nights} night${nights > 1 ? "s" : ""})`,
       amount: Math.round(nightRate * nights),
