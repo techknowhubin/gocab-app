@@ -15,8 +15,10 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { durations } from "./theme";
+
 /** Spring durations in ms (Reanimated's perceptual `duration`), by how far the thing travels. */
-export const tempo = { press: 240, card: 400, screen: 550 } as const;
+export const tempo = { press: durations.press, card: durations.card, screen: durations.screen } as const;
 
 // null until the system answers; Reanimated's launch-time value stands in until then.
 let reduceMotion: boolean | null = null;
@@ -180,7 +182,7 @@ function markSeen(screen: string) {
 }
 
 const RISE = 16;
-const STAGGER = 45;
+const STAGGER = durations.entranceStagger;
 const STAGGERED = 6;
 
 function rise(delay: number): EntryExitAnimationFunction {
@@ -190,8 +192,8 @@ function rise(delay: number): EntryExitAnimationFunction {
       initialValues: { opacity: 0, transform: [{ translateY: RISE }] },
       animations: {
         // Opaque within the first sixth of the rise, so the motion reads as a rise and not a fade.
-        opacity: withDelay(delay, withTiming(1, { duration: 120 })),
-        transform: [{ translateY: withDelay(delay, withSpring(0, { dampingRatio: 1, duration: tempo.screen })) }],
+        opacity: withDelay(delay, withTiming(1, { duration: durations.entranceFade })),
+        transform: [{ translateY: withDelay(delay, withSpring(0, { dampingRatio: 1, duration: durations.entrance })) }],
       },
     };
   };

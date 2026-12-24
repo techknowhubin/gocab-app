@@ -3,10 +3,14 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
+import { useFonts } from "expo-font";
+import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from "@expo-google-fonts/dm-sans";
+import { Syne_800ExtraBold } from "@expo-google-fonts/syne";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
+import { Image } from "expo-image";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
@@ -17,8 +21,9 @@ import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { fonts, metrics, navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
+import { photos } from "../mock/xplorwing";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -57,6 +62,13 @@ export const unstable_settings = {
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
+  const [fontsLoaded, fontError] = useFonts({
+    [fonts.display]: Syne_800ExtraBold,
+    [fonts.body]: DMSans_400Regular,
+    [fonts.medium]: DMSans_500Medium,
+    [fonts.semibold]: DMSans_600SemiBold,
+    [fonts.bold]: DMSans_700Bold,
+  });
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
@@ -71,7 +83,13 @@ export default function RootLayout() {
   }, [scheme]);
 
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
-  if (!entranceReady) return null;
+  if (!entranceReady || (!fontsLoaded && !fontError)) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: palette.light.forest }}>
+        <Image source={{ uri: photos.logoDark }} contentFit="contain" accessibilityLabel="Xplorwing" style={{ width: "82%", height: metrics.logoHeight * 1.6 }} />
+      </View>
+    );
+  }
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.

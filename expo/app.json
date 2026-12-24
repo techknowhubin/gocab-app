@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Untitled",
-    "slug": "p4969c96edf184781a34d453f8b7a11df",
+    "name": "Xplorwing",
+    "slug": "xplorwing",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "scheme": "p4969c96edf184781a34d453f8b7a11df",
+    "scheme": "xplorwing",
     "platforms": ["ios", "android", "web"],
     "ios": {
       "supportsTablet": false,

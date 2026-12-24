@@ -1,7 +1,5 @@
 import type { Config } from "tailwindcss";
 
-import { radius } from "./lib/radius";
-
 const { hairlineWidth } = require("nativewind/theme");
 
 const semantic = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
@@ -19,6 +17,7 @@ export default {
         foreground: semantic("foreground"),
         card: { DEFAULT: semantic("card"), foreground: semantic("card-foreground") },
         primary: { DEFAULT: semantic("primary"), foreground: semantic("primary-foreground") },
+        accent: { DEFAULT: semantic("accent"), foreground: semantic("accent-foreground") },
         secondary: { DEFAULT: semantic("secondary"), foreground: semantic("secondary-foreground") },
         muted: { DEFAULT: semantic("muted"), foreground: semantic("muted-foreground") },
         destructive: { DEFAULT: semantic("destructive"), foreground: semantic("destructive-foreground") },
@@ -30,9 +29,9 @@ export default {
       borderWidth: { hairline: hairlineWidth() },
       height: { hairline: hairlineWidth() },
       borderRadius: {
-        control: `${radius.control}px`,
-        card: `${radius.card}px`,
-        hero: `${radius.hero}px`,
+        control: "14px",
+        card: "24px",
+        hero: "30px",
       },
     },
   },
