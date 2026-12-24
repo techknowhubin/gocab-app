@@ -1,3 +1,5 @@
+import type { ImageSource } from "expo-image";
+
 export type CabPkgVehicle = "Sedan" | "SUV" | "Premium SUV";
 export type CabPkgCategory = "nearby_100km" | "popular_outstation" | "multi_destination";
 
@@ -9,6 +11,7 @@ export interface CabPkgDestination {
   latitude: number;
   longitude: number;
   image_url?: string | null;
+  imageSource?: ImageSource | null;
 }
 
 export interface CabPkgStop {
@@ -41,6 +44,7 @@ export interface CabPkgItem {
   duration_nights: number;
   duration_label: string;
   image_url: string | null;
+  imageSource: ImageSource;
   is_featured: boolean;
   stops: CabPkgStop[];
   estimatedKm: number;

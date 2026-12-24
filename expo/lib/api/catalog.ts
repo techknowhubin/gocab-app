@@ -1,3 +1,4 @@
+import type { ImageSource } from "expo-image";
 import {
   estimateCircuitKm,
   type CabPkgCategory,
@@ -6,6 +7,7 @@ import {
   type CabPkgItem,
   type CabPkgStop,
 } from "@/lib/cabPackageFare";
+import { getCabSpotImage } from "@/lib/cabSpotImages";
 import { isSupabaseConfigured, readOnlyFrom } from "@/lib/supabase";
 import {
   getaways,
@@ -239,9 +241,60 @@ function normalizeRemoteImage(url: unknown): string | null {
   if (typeof url !== "string") return null;
   const trimmed = url.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith("/src/") || trimmed.startsWith("/assets/")) return null;
+  if (trimmed.startsWith("/src/") || trimmed.startsWith("/assets/") || trimmed.startsWith("/cab-spots/")) {
+    return null;
+  }
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
   return null;
+}
+
+/**
+ * Resolves web-only relative paths (`/src/assets/destinations/...`, `/cab-spots/...`)
+ * stored in Supabase to bundled local high-res images so every Cab Package renders crisply
+ * on iOS, Android, and Web without broken URLs.
+ */
+function resolveCabPackagePhoto(rawUrl: unknown, textHint: string): ImageSource {
+  const remote = normalizeRemoteImage(rawUrl);
+  if (remote) return { uri: remote };
+
+  const hint = `${String(rawUrl ?? "")} ${textHint}`.toLowerCase();
+  if (hint.includes("hampi") || hint.includes("lepakshi") || hint.includes("badami") || hint.includes("aihole")) {
+    return photos.hampi;
+  }
+  if (hint.includes("coorg") || hint.includes("abbey") || hint.includes("kodagu") || hint.includes("chikmagalur")) {
+    return photos.coorg;
+  }
+  if (hint.includes("wayanad") || hint.includes("hogenakkal") || hint.includes("chunchi") || hint.includes("banasura")) {
+    return photos.wayanad;
+  }
+  if (hint.includes("ooty") || hint.includes("nilgiri") || hint.includes("yercaud")) {
+    return photos.ooty;
+  }
+  if (hint.includes("mysuru") || hint.includes("mysore") || hint.includes("brindavan")) {
+    return photos.mysore;
+  }
+  if (hint.includes("munnar")) {
+    return photos.munnar;
+  }
+  if (hint.includes("kodaikanal")) {
+    return photos.kodaikanal;
+  }
+  if (hint.includes("gokarna") || hint.includes("beach")) {
+    return photos.gokarna;
+  }
+  if (hint.includes("goa")) {
+    return photos.goa;
+  }
+  if (hint.includes("jaipur")) {
+    return photos.jaipur;
+  }
+  if (hint.includes("adiyogi") || hint.includes("isha") || hint.includes("skandagiri") || hint.includes("nandi")) {
+    return photos.heroAdiyogi;
+  }
+  if (hint.includes("savandurga") || hint.includes("shivagange") || hint.includes("bangalore") || hint.includes("bengaluru")) {
+    return photos.bangalore;
+  }
+  return photos.heroMain;
 }
 
 export async function fetchReadOnlyCabPackages(): Promise<CabPackageCatalogResult> {
@@ -270,6 +323,7 @@ export async function fetchReadOnlyCabPackages(): Promise<CabPackageCatalogResul
 
     const destMap = new Map<string, CabPkgDestination>();
     for (const d of (destRes.data ?? []) as Record<string, unknown>[]) {
+      const rawImg = typeof d.image_url === "string" ? d.image_url : null;
       destMap.set(String(d.id), {
         id: String(d.id),
         name: String(d.name ?? "Stop"),
@@ -277,7 +331,8 @@ export async function fetchReadOnlyCabPackages(): Promise<CabPackageCatalogResul
         state: String(d.state ?? "Karnataka"),
         latitude: Number(d.latitude ?? 12.9716),
         longitude: Number(d.longitude ?? 77.5946),
-        image_url: normalizeRemoteImage(d.image_url),
+        image_url: rawImg,
+        imageSource: getCabSpotImage(rawImg),
       });
     }
 
@@ -320,9 +375,16 @@ export async function fetchReadOnlyCabPackages(): Promise<CabPackageCatalogResul
           ? rawCat
           : "nearby_100km";
 
+      const name = String(p.name ?? "Cab Package");
+      const rawRemote =
+        normalizeRemoteImage(p.image_url) ??
+        stops.find((s) => s.destination?.image_url)?.destination?.image_url ??
+        null;
+      const stopHint = stops.map((s) => `${s.destination?.name ?? ""} ${s.destination?.city ?? ""}`).join(" ");
+
       return {
         id,
-        name: String(p.name ?? "Cab Package"),
+        name,
         slug: String(p.slug ?? id),
         starting_location: String(p.starting_location ?? "Bengaluru"),
         starting_lat: startLat,
@@ -332,10 +394,8 @@ export async function fetchReadOnlyCabPackages(): Promise<CabPackageCatalogResul
         duration_days: Number(p.duration_days ?? 1),
         duration_nights: Number(p.duration_nights ?? 0),
         duration_label: String(p.duration_label ?? "1 Day"),
-        image_url:
-          normalizeRemoteImage(p.image_url) ??
-          stops.find((s) => s.destination?.image_url)?.destination?.image_url ??
-          null,
+        image_url: rawRemote,
+        imageSource: resolveCabPackagePhoto(p.image_url, `${name} ${stopHint}`),
         is_featured: Boolean(p.is_featured),
         stops,
         estimatedKm: estimateCircuitKm(startLat, startLng, stops),

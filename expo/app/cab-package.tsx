@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Image } from "expo-image";
+import { SplitCoverHero } from "@/components/xplorwing/SplitCoverCard";
 import { LinearGradient } from "expo-linear-gradient";
 
 import {
@@ -21,6 +21,7 @@ import {
   type CabPkgVehicle,
 } from "@/lib/cabPackageFare";
 import { useReadOnlyCabPackages } from "@/lib/hooks/useCatalog";
+import { openRouteInMaps } from "@/lib/maps";
 import { durations, fonts, metrics, radius, space, useThemeColors } from "@/lib/theme";
 import { photos } from "@/mock/xplorwing";
 
@@ -78,13 +79,7 @@ export default function CabPackageDetailScreen() {
       >
         {/* Hero */}
         <View style={{ height: metrics.packageHeroHeight, backgroundColor: colors.forest }}>
-          <Image
-            source={pkg.image_url ? { uri: pkg.image_url } : photos.heroAdiyogi}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            transition={durations.symbol}
-            style={StyleSheet.absoluteFill}
-          />
+          <SplitCoverHero stops={pkg.stops} fallbackSource={pkg.imageSource} />
           <LinearGradient
             colors={["rgba(0,32,24,0.38)", "transparent", colors.heroScrim]}
             locations={[0, 0.35, 1]}
@@ -138,7 +133,7 @@ export default function CabPackageDetailScreen() {
               marginTop: "auto",
               gap: 4,
               paddingHorizontal: space.margin,
-              paddingBottom: 24,
+              paddingBottom: 40,
             }}
           >
             <BrandText variant="title" tone="inverse">
@@ -152,8 +147,12 @@ export default function CabPackageDetailScreen() {
 
         <View
           style={{
+            marginTop: -24,
+            borderTopLeftRadius: radius.hero,
+            borderTopRightRadius: radius.hero,
+            backgroundColor: colors.background,
             paddingHorizontal: space.margin,
-            paddingTop: space.group,
+            paddingTop: 24,
             gap: space.group,
           }}
         >
@@ -232,9 +231,28 @@ export default function CabPackageDetailScreen() {
           {/* Sightseeing Stops Timeline */}
           {pkg.stops.length > 0 ? (
             <Card>
-              <BrandText variant="section" style={{ marginBottom: 12 }}>
-                Sightseeing circuit ({pkg.stops.length} stops)
-              </BrandText>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 12,
+                }}
+              >
+                <BrandText variant="section">
+                  Sightseeing circuit ({pkg.stops.length} stops)
+                </BrandText>
+                <Chip
+                  label="Route map"
+                  icon="map"
+                  onPress={() =>
+                    void openRouteInMaps(
+                      pkg.starting_location,
+                      pkg.stops[pkg.stops.length - 1]?.destination?.name ?? pkg.name,
+                    )
+                  }
+                />
+              </View>
               <View style={{ gap: 14 }}>
                 {pkg.stops.map((stop, idx) => (
                   <View

@@ -108,7 +108,7 @@ export default function ListingDetailScreen() {
               marginTop: "auto",
               gap: 4,
               paddingHorizontal: space.margin,
-              paddingBottom: 24,
+              paddingBottom: 40,
             }}
           >
             <View style={{ alignSelf: "flex-start", marginBottom: 4 }}>
@@ -139,8 +139,12 @@ export default function ListingDetailScreen() {
 
         <View
           style={{
+            marginTop: -24,
+            borderTopLeftRadius: radius.hero,
+            borderTopRightRadius: radius.hero,
+            backgroundColor: colors.background,
             paddingHorizontal: space.margin,
-            paddingTop: space.group,
+            paddingTop: 24,
             gap: space.group,
           }}
         >

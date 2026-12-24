@@ -8,10 +8,10 @@ import {
   BrandText,
   Chip,
   EmptyState,
-  PhotoCard,
   ScalePressable,
   Skeleton,
 } from "@/components/xplorwing/Components";
+import { SplitCoverCard } from "@/components/xplorwing/SplitCoverCard";
 import { SubScreenHeader } from "@/components/xplorwing/SubScreenHeader";
 import {
   CAB_PKG_CATEGORY_LABEL,
@@ -64,13 +64,15 @@ export default function CabPackagesScreen() {
     ({ item }: { item: CabPkgItem }) => {
       const fare = estimateCabPkgFare(item, "Sedan", fareComponents);
       return (
-        <PhotoCard
-          source={item.image_url ? { uri: item.image_url } : photos.heroAdiyogi}
+        <SplitCoverCard
+          stops={item.stops}
+          fallbackSource={item.imageSource}
           eyebrow={`${CAB_PKG_CATEGORY_LABEL[item.category]} · ${item.stops.length} stops`}
           title={item.name}
           subtitle={`${item.duration_label} · ~${item.estimatedKm} km`}
           price={`from ₹${fare.total.toLocaleString("en-IN")}`}
           height={216}
+          maxStrips={5}
           onPress={() =>
             router.push({ pathname: "/cab-package", params: { id: item.id } })
           }

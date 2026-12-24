@@ -60,27 +60,69 @@ export function Button({
   disabled?: boolean;
 }) {
   const colors = useThemeColors();
-  const map: Record<ButtonVariant, { bg: string; fg: string }> = {
-    accent: { bg: colors.accent, fg: colors.accentForeground },
-    forest: { bg: colors.forest, fg: colors.imageText },
-    secondary: { bg: colors.secondary, fg: colors.foreground },
-    danger: { bg: colors.errorSoft, fg: colors.error },
+  const map: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
+    accent: { bg: colors.accent, fg: colors.accentForeground, border: colors.accent },
+    forest: { bg: colors.forest, fg: colors.imageText, border: colors.forest },
+    secondary: { bg: colors.secondary, fg: colors.foreground, border: colors.border },
+    danger: { bg: colors.errorSoft, fg: colors.error, border: colors.errorSoft },
   };
-  const { bg, fg } = map[variant];
+  const { bg, fg, border } = map[variant];
+  const isForestWithIcon = variant === "forest" && Boolean(icon);
 
   return (
     <ScalePressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-[54px] rounded-control ${className ?? ""}`}
-      innerClassName="min-h-[54px] flex-row items-center justify-center gap-stack rounded-control px-inset"
-      innerStyle={{ backgroundColor: bg, opacity: disabled ? 0.55 : 1 }}
+      className={className}
+      innerStyle={{
+        minHeight: 52,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: isForestWithIcon ? "space-between" : "center",
+        gap: 8,
+        borderRadius: radius.pill,
+        paddingLeft: isForestWithIcon ? 6 : 20,
+        paddingRight: 20,
+        backgroundColor: bg,
+        borderWidth: variant === "secondary" ? 1 : 0,
+        borderColor: border,
+        opacity: disabled ? 0.55 : 1,
+      }}
     >
-      {icon ? <AppIcon name={icon} color={fg} size={metrics.iconMedium} /> : null}
-      <BrandText variant="body" style={{ color: fg, fontFamily: fonts.semibold }}>
+      {isForestWithIcon && icon ? (
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: radius.pill,
+            backgroundColor: colors.accent,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <AppIcon name={icon} color={colors.accentForeground} size={18} />
+        </View>
+      ) : icon ? (
+        <AppIcon name={icon} color={fg} size={18} />
+      ) : null}
+      <BrandText
+        variant="body"
+        numberOfLines={1}
+        style={{
+          color: fg,
+          fontFamily: fonts.bold,
+          fontSize: 15,
+          lineHeight: 20,
+          textAlign: "center",
+          flex: isForestWithIcon ? 1 : undefined,
+        }}
+      >
         {children}
       </BrandText>
+      {isForestWithIcon ? (
+        <AppIcon name="chevron.right" color={colors.imageSubtext} size={16} />
+      ) : null}
     </ScalePressable>
   );
 }

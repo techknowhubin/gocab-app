@@ -15,6 +15,9 @@ export const photos = {
   featuredHomestay: require("@/assets/xplorwing/heroes/homestay-featured.jpg") as ImageSource,
 
   // Vehicles
+  sedanCutout: require("@/assets/xplorwing/vehicles/sedan.png") as ImageSource,
+  muvCutout: require("@/assets/xplorwing/vehicles/muv.png") as ImageSource,
+  suvCutout: require("@/assets/xplorwing/vehicles/suv.png") as ImageSource,
   dzire: require("@/assets/xplorwing/vehicles/sedan-dzire.jpeg") as ImageSource,
   ertiga: require("@/assets/xplorwing/vehicles/MUV-Ertiga.jpeg") as ImageSource,
   innova: require("@/assets/xplorwing/vehicles/SUV-Innova.jpeg") as ImageSource,
@@ -23,6 +26,9 @@ export const photos = {
   royalEnfield: require("@/assets/xplorwing/vehicles/royal-enfield-classic.jpg") as ImageSource,
 
   // Destinations
+  bangalore: require("@/assets/xplorwing/destinations/bangalore.jpg") as ImageSource,
+  coorg: require("@/assets/xplorwing/destinations/coorg.jpg") as ImageSource,
+  gokarna: require("@/assets/xplorwing/destinations/gokarna.jpg") as ImageSource,
   mysore: require("@/assets/xplorwing/destinations/hero-mysore-palace.jpg") as ImageSource,
   hampi: require("@/assets/xplorwing/destinations/hampi-karnataka.jpg") as ImageSource,
   ooty: require("@/assets/xplorwing/destinations/ooty.jpg") as ImageSource,
@@ -313,7 +319,7 @@ export const vehicles = [
     people: "Up to 3 people",
     seats: 3,
     luggage: "2 bags",
-    photo: photos.dzire,
+    photo: photos.sedanCutout,
     icon: "car",
   },
   {
@@ -323,7 +329,7 @@ export const vehicles = [
     people: "Up to 5 people",
     seats: 5,
     luggage: "4 bags",
-    photo: photos.ertiga,
+    photo: photos.muvCutout,
     icon: "car",
   },
   {
@@ -333,7 +339,7 @@ export const vehicles = [
     people: "Up to 7 people",
     seats: 7,
     luggage: "5 bags",
-    photo: photos.innova,
+    photo: photos.suvCutout,
     icon: "car",
   },
 ] as const;

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { router } from "expo-router";
+import { colorScheme } from "nativewind";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image, type ImageSource } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -28,6 +29,7 @@ import { useReadOnlyCabPackages, useReadOnlyPackages } from "@/lib/hooks/useCata
 import { categories, getaways, photos, popularDestinations, profileData, quickRides } from "@/mock/xplorwing";
 
 import { MainScreenFrame } from "./BottomDock";
+import { SplitCoverCard } from "./SplitCoverCard";
 import {
   AppIcon,
   BentoGrid,
@@ -144,6 +146,7 @@ export function HomeScreen() {
             alignItems: "center",
             justifyContent: "space-between",
             marginBottom: space.inset,
+            zIndex: 20,
           }}
         >
           <Image
@@ -151,35 +154,42 @@ export function HomeScreen() {
             contentFit="contain"
             cachePolicy="memory-disk"
             accessibilityLabel="Xplorwing"
-            style={{ width: 126, height: 32 }}
+            style={{ width: 114, height: 30 }}
           />
 
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            {/* Wing Credits gold pill — exact same 38px height as notification icon */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {/* Minimal Wallet Balance Pill */}
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel={`Wing Credits ₹${profileData.wingCredits}`}
               onPress={() => router.push("/wallet")}
               innerStyle={{
-                height: 38,
+                height: 36,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 5,
-                backgroundColor: colors.goldSoft,
+                backgroundColor: colors.card,
                 borderWidth: 1,
-                borderColor: colors.goldBorder,
+                borderColor: colors.border,
                 borderRadius: radius.pill,
-                paddingHorizontal: 11,
+                paddingHorizontal: 10,
               }}
             >
-              <AppIcon name="sparkles" size={14} color={colors.gold} />
+              <View
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: radius.pill,
+                  backgroundColor: colors.gold,
+                }}
+              />
               <BrandText
                 variant="caption"
                 style={{
-                  color: colors.gold,
+                  color: colors.foreground,
                   fontFamily: fonts.bold,
-                  fontSize: 12.5,
-                  lineHeight: 16,
+                  fontSize: 12,
+                  lineHeight: 15,
                 }}
               >
                 ₹{profileData.wingCredits}
@@ -187,10 +197,22 @@ export function HomeScreen() {
             </ScalePressable>
 
             <IconButton
+              key="theme-toggle"
+              name={dark ? "sun.max" : "moon"}
+              label={dark ? "Switch to light mode" : "Switch to dark mode"}
+              onPress={() => {
+                colorScheme.set(dark ? "light" : "dark");
+              }}
+            />
+
+            <IconButton
+              key="notifications-bell"
               name="bell"
               label="Notifications"
               badge
-              onPress={() => setOpenFilter("Notifications")}
+              onPress={() => {
+                setOpenFilter("Notifications");
+              }}
             />
           </View>
         </Animated.View>
@@ -226,16 +248,44 @@ export function HomeScreen() {
             <AppIcon name="chevron.down" size={12} color={colors.mutedForeground} />
           </ScalePressable>
 
-          <BrandText
-            variant="title"
+          <View
             style={{
-              fontFamily: fonts.display,
-              letterSpacing: -0.6,
-              marginBottom: 4,
+              flexDirection: "row",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 6,
+              marginBottom: 6,
             }}
           >
-            Where to next?
-          </BrandText>
+            <BrandText
+              variant="title"
+              style={{
+                fontFamily: fonts.display,
+                letterSpacing: -0.6,
+              }}
+            >
+              Where to
+            </BrandText>
+            <View
+              style={{
+                backgroundColor: colors.accent,
+                borderRadius: 10,
+                paddingHorizontal: 8,
+                paddingVertical: 1,
+              }}
+            >
+              <BrandText
+                variant="title"
+                style={{
+                  fontFamily: fonts.display,
+                  letterSpacing: -0.6,
+                  color: colors.accentForeground,
+                }}
+              >
+                next?
+              </BrandText>
+            </View>
+          </View>
           <BrandText
             variant="caption"
             tone="muted"
@@ -567,17 +617,19 @@ export function HomeScreen() {
                   {cabPackages.slice(0, 6).map((pkg) => {
                     const fare = estimateCabPkgFare(pkg, "Sedan", fareComponents);
                     return (
-                      <View key={pkg.id} style={{ width: 256 }}>
-                        <PhotoCard
-                          source={pkg.image_url ? { uri: pkg.image_url } : photos.heroAdiyogi}
+                      <View key={pkg.id} style={{ width: 268 }}>
+                        <SplitCoverCard
+                          stops={pkg.stops}
+                          fallbackSource={pkg.imageSource}
                           eyebrow={`${CAB_PKG_CATEGORY_LABEL[pkg.category]} · ${pkg.stops.length} stops`}
                           title={pkg.name}
                           subtitle={`${pkg.duration_label} · ~${pkg.estimatedKm} km`}
                           price={`from ₹${fare.total.toLocaleString("en-IN")}`}
+                          height={196}
+                          maxStrips={4}
                           onPress={() =>
                             router.push({ pathname: "/cab-package", params: { id: pkg.id } })
                           }
-                          height={188}
                         />
                       </View>
                     );
@@ -667,7 +719,7 @@ export function HomeScreen() {
 
       {/* Collapsing Slim Search Bar on Scroll */}
       <Animated.View
-        pointerEvents="box-none"
+        pointerEvents="none"
         style={[
           {
             position: "absolute",

@@ -24,7 +24,13 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Xplorwing to scan QR codes for check-in and partner referrals."
+        }
+      ]
     ],
     "android": {
       "package": "app.p4969c96edf184781a34d453f8b7a11df"

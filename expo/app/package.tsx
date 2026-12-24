@@ -92,7 +92,7 @@ export default function PackageDetailScreen() {
               marginTop: "auto",
               gap: 4,
               paddingHorizontal: space.margin,
-              paddingBottom: 24,
+              paddingBottom: 40,
             }}
           >
             <BrandText
@@ -113,9 +113,13 @@ export default function PackageDetailScreen() {
 
         <View
           style={{
+            marginTop: -24,
+            borderTopLeftRadius: radius.hero,
+            borderTopRightRadius: radius.hero,
+            backgroundColor: colors.background,
             gap: space.group,
             paddingHorizontal: space.margin,
-            paddingTop: space.group,
+            paddingTop: 24,
           }}
         >
           <BrandText variant="body" tone="muted">

@@ -150,9 +150,10 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
+      style={{ width: 36, height: 36, flexShrink: 0 }}
       innerStyle={{
-        width: 38,
-        height: 38,
+        width: 36,
+        height: 36,
         borderRadius: radius.pill,
         alignItems: "center",
         justifyContent: "center",
@@ -161,13 +162,14 @@ export function IconButton({
         borderColor: colors.border,
       }}
     >
-      <AppIcon name={name} size={18} color={colors.foreground} />
+      <AppIcon name={name} size={17} color={colors.foreground} />
       {badge ? (
         <View
+          pointerEvents="none"
           style={{
             position: "absolute",
-            top: 8,
-            right: 9,
+            top: 7,
+            right: 8,
             width: 7,
             height: 7,
             borderRadius: radius.pill,
@@ -380,26 +382,47 @@ export function AppSheet({
   const entrance = reduceMotion ? undefined : SlideInDown.duration(durations.sheet).dampingRatio(1);
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View className="flex-1 justify-end" style={{ backgroundColor: colors.sheetScrim }}>
+      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetScrim }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close sheet" onPress={onClose} style={StyleSheet.absoluteFill} />
         <Animated.View
           entering={entrance}
-          className="border-t border-border bg-background px-margin pt-group"
           style={[
             {
               maxHeight: "86%",
+              backgroundColor: colors.background,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
               borderTopLeftRadius: radius.hero,
               borderTopRightRadius: radius.hero,
-              paddingBottom: Math.max(insets.bottom, space.inset),
+              paddingHorizontal: space.margin,
+              paddingTop: 12,
+              paddingBottom: Math.max(insets.bottom, space.margin),
             },
             depthStyles.floating,
           ]}
         >
-          <View className="mb-stack h-1 w-12 self-center rounded-full bg-muted" />
-          <View className="mb-group flex-row items-start justify-between gap-inset">
-            <View className="flex-1 gap-stack">
+          <View
+            style={{
+              width: 44,
+              height: 4,
+              borderRadius: radius.pill,
+              backgroundColor: colors.border,
+              alignSelf: "center",
+              marginBottom: 16,
+            }}
+          />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: 12,
+              marginBottom: 16,
+            }}
+          >
+            <View style={{ flex: 1, gap: 4 }}>
               <BrandText variant="title">{title}</BrandText>
-              {caption ? <BrandText variant="body" tone="muted">{caption}</BrandText> : null}
+              {caption ? <BrandText variant="caption" tone="muted">{caption}</BrandText> : null}
             </View>
             <IconButton name="xmark" label="Close" onPress={onClose} />
           </View>
