@@ -1,0 +1,32 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Xplorwing",
+        "subtitle": "Discover places and plan trips",
+        "description": "Xplorwing is built for people who like to see what is around the next corner.\n\nOpen the app and you land on a clean, fast home screen designed with smooth animations, soft glass effects, and gentle haptic feedback, so every tap feels polished.\n\nYour preferences stay saved on your device, so the app is ready the way you left it. Notifications and quick actions from your home screen icon help you get back to what matters in a moment.\n\nDownload Xplorwing and start exploring.",
+        "keywords": [
+          "travel",
+          "guide",
+          "map",
+          "adventure",
+          "nearby",
+          "journey",
+          "itinerary",
+          "tourist"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Xplorwing",
+        "shortDescription": "A smooth, polished app for exploring, with quick actions and notifications.",
+        "fullDescription": "Xplorwing is a mobile app made for people who like to explore. It opens on a clean home screen with a modern look, smooth animations, soft gradients, and glass-style effects that make every screen feel polished.\n\nThe app responds to your touch with gentle haptic feedback and fluid gestures, so moving around feels natural and quick. Typography is crisp and easy to read, with clear icons and a layout that stays comfortable on phones of different sizes.\n\nYour settings and preferences are saved on your device. When you come back, everything is where you left it, without extra setup.\n\nNotifications keep you in the loop, and quick actions from the app icon let you jump straight to what you need. If you ever land on a page that does not exist, a simple link takes you back to the home screen.\n\nLinks open in an in-app browser, so you can read more without losing your place.\n\nInstall it, open it, and start exploring with a design that stays out of your way."
+      }
+    }
+  }
+}
